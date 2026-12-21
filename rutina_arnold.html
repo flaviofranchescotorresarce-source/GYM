@@ -135,7 +135,7 @@
   .timerbar{position:fixed;left:0;right:0;bottom:0;background:var(--surface2);border-top:1px solid var(--border-strong);padding:12px 20px;display:none;z-index:50;}
   .timerbar.show{display:block;}
   .timerinner{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:14px;}
-  .timerlabel{font-size:12px;color:var(--text-muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .timerlabel{font-size:12px;line-height:1.35;color:var(--text-muted);flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;}
   .timerclock{font-family:'Bebas Neue',sans-serif;font-size:34px;color:var(--amber);min-width:74px;text-align:center;line-height:1;}
   .timerbtn{padding:8px 12px;font-size:12px;}
   .timertrack{position:absolute;top:0;left:0;height:3px;background:var(--amber);transition:width 1s linear;}
@@ -184,6 +184,28 @@
   .fotostatus.error{color:var(--iron);}
   .fotoitem{display:flex;justify-content:space-between;align-items:center;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;margin-top:8px;gap:8px;}
   .fotoactions{display:flex;gap:8px;margin-top:10px;}
+  .fotomini{display:block;max-width:100%;max-height:170px;border-radius:8px;margin:10px auto 0;}
+  .iacaja{margin-bottom:12px;padding:10px 12px;border:1px solid var(--amber);border-radius:8px;background:var(--amber-dim);font-size:12.5px;line-height:1.45;}
+  .iacaja.on{padding:0;border:0;background:none;color:var(--text-muted);font-size:12px;}
+  .iafila{display:flex;align-items:center;gap:8px;}
+  .iatxt{flex:1;}
+  .iacaja.on .iatxt::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--chalk);margin-right:6px;vertical-align:1px;}
+  .ialink{background:none;border:0;padding:6px 0;color:#9ecdea;font-size:12px;font-weight:600;text-decoration:underline;}
+  .iapasos{margin:8px 0;padding-left:18px;color:var(--text-muted);}
+  .iapasos li{margin-bottom:4px;}
+  .iacaja a{color:#9ecdea;}
+  .ianota{margin-top:6px;font-size:11.5px;color:var(--text-muted);}
+  .iaitem{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 6px 9px 12px;margin-top:8px;}
+  .iaitem .foodname, .iaitem .foodmacros{flex:1;margin:0;}
+  .iaitem .foodname small{color:var(--text-muted);font-weight:400;}
+  .iaitem .foodkcal{margin-right:6px;}
+  .addfood .iafila .kginput{width:64px;flex:none;padding:6px 8px;}
+  .iaitem .kginput{background:var(--surface1);}
+  .iag{font-size:12px;color:var(--text-muted);margin-left:-3px;}
+  .iatotal{font-size:12.5px;color:var(--text-muted);margin-top:10px;line-height:1.45;}
+  .iatotal b{color:var(--amber);}
+  .minirot{display:block;min-width:0;font-size:11px;color:var(--text-muted);}   /* el rotulo sigue ahi cuando la IA ya relleno el campo */
+  .minirot input{width:100%;margin-top:3px;}
   .fotoactions .addbtn{margin-top:0;flex:1;}
   .foodlist{display:flex;flex-direction:column;gap:8px;margin-bottom:20px;}
   .fooditem{display:flex;justify-content:space-between;align-items:center;background:var(--surface1);border:1px solid var(--border);border-radius:10px;padding:11px 14px;gap:10px;}
@@ -346,7 +368,7 @@
     <div class="goalchip">Musculo: <b>+2.0 kg</b></div>
     <div class="goalchip">Meta: <b>1500 kcal</b></div>
     <div class="goalchip">Agua: <b>3 L</b></div>
-    <div class="goalchip">Control: <b>~09 nov</b></div>
+    <div class="goalchip">Control: <b id="chipControl"></b></div>
   </div>
 
   <div class="viewtabs">
@@ -412,6 +434,22 @@
         <button data-modo="foto">&#128247; Foto</button>
         <button data-modo="codigo">&#128290; Codigo</button>
       </div>
+      <div class="iacaja" id="iaCaja">
+        <div class="iafila"><span class="iatxt" id="iaTxt"></span><button class="ialink" id="iaBtn"></button></div>
+        <div id="iaPanel" style="display:none;">
+          <ol class="iapasos">
+            <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Abre Google AI Studio</a> con tu cuenta de Google y pulsa <b>Create API key</b>. No pide tarjeta.</li>
+            <li>Copia la clave con su boton de copiar y pegala aqui:</li>
+          </ol>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="iaClave" placeholder="Empieza por AQ." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:1;">
+            <button id="iaConectarBtn" style="white-space:nowrap;">Conectar</button>
+          </div>
+          <div class="fotostatus" id="iaMsg" style="display:none;"></div>
+          <button class="ialink" id="iaQuitarBtn" style="display:none;">Quitar la clave guardada</button>
+        </div>
+        <div class="ianota" id="iaNota" style="display:none;">Tu nube usa un Code.gs antiguo. <a href="https://github.com/flaviofranchescotorresarce-source/GYM/blob/mainbkb/INSTRUCCIONES-NUBE.md#ia-del-analizador-de-comida-conectar-una-sola-vez" target="_blank" rel="noopener">Actualizalo una vez</a> y la clave valdra en todos tus dispositivos sin volver a pegarla.</div>
+      </div>
       <div class="addmodo" data-modo="escribir">
       <p class="fotohint">Escribe que comiste y pulsa <b>Buscar</b>: la IA rellena calorias y macros. Puedes poner cantidad ("200 g de arroz").</p>
       <div class="addgrid">
@@ -420,11 +458,15 @@
           <button id="fBuscarBtn" style="white-space:nowrap;">&#128269; Buscar</button>
         </div>
         <div class="fotostatus" id="fBuscarEstado" style="display:none;margin-top:0;"></div>
+        <div class="iafila" id="fGramosFila" style="display:none;">
+          <input class="kginput" type="text" inputmode="decimal" id="fGramos" aria-label="Gramos"><span class="iag">g</span>
+          <span class="fotohint" style="margin:0;">Cambia los gramos y se recalcula todo.</span>
+        </div>
         <div class="addrow">
-          <input type="text" inputmode="decimal" id="fKcal" placeholder="kcal">
-          <input type="text" inputmode="decimal" id="fP" placeholder="prot g">
-          <input type="text" inputmode="decimal" id="fC" placeholder="carb g">
-          <input type="text" inputmode="decimal" id="fG" placeholder="grasa g">
+          <label class="minirot">kcal<input type="text" inputmode="decimal" id="fKcal"></label>
+          <label class="minirot">prot (g)<input type="text" inputmode="decimal" id="fP"></label>
+          <label class="minirot">carb (g)<input type="text" inputmode="decimal" id="fC"></label>
+          <label class="minirot">grasa (g)<input type="text" inputmode="decimal" id="fG"></label>
         </div>
       </div>
       <div class="savefavrow">
@@ -440,6 +482,7 @@
       <div class="fotostatus" id="diaEstado" style="display:none;"></div>
       <div id="diaResultado" style="display:none;">
         <div id="diaItems"></div>
+        <div class="iatotal" id="diaTotal"></div>
         <div class="fotoactions">
           <button class="addbtn" id="diaAddBtn">Agregar todo al dia</button>
           <button id="diaCancelBtn">Descartar</button>
@@ -449,10 +492,18 @@
       <div class="addmodo" data-modo="foto">
       <p class="fotohint">Foto de tu plato o de una etiqueta: la IA detecta los alimentos y estima calorias y macros.</p>
       <input type="file" id="fotoInput" accept="image/*" style="display:none;">
+      <input type="text" id="fotoDetalle" placeholder="Detalle opcional: con 2 huevos, frito, medio plato...">
       <button class="addbtn" id="fotoBtn">&#128247; Analizar foto de comida</button>
-      <div class="fotostatus" id="fotoStatus" style="display:none;"></div>
-      <div id="fotoResult" style="display:none;">
+      <img class="fotomini" id="fotoMini" alt="Foto que se analiza" style="display:none;">
+      <div class="fotostatus" id="fotoEstado" style="display:none;"></div>
+      <button id="fotoOtraBtn" style="display:none;width:100%;margin-top:8px;">Volver a analizar esta foto</button>
+      <div id="fotoResultado" style="display:none;">
         <div id="fotoItems"></div>
+        <div class="iatotal" id="fotoTotal"></div>
+        <div class="savefavrow">
+          <input type="checkbox" id="fotoFav" style="width:16px;height:16px;">
+          <label for="fotoFav">Guardar todo como una comida frecuente</label>
+        </div>
         <div class="fotoactions">
           <button class="addbtn" id="fotoAddBtn">Agregar al dia</button>
           <button id="fotoCancelBtn">Descartar</button>
@@ -513,7 +564,6 @@
         <ul>
           <li>Azucar: max <b>5 g/dia</b>. Nada de frituras, gaseosas azucaradas, embutidos ni bolleria. Alcohol solo en ocasiones especiales.</li>
           <li>Agua: <b>3 L/dia</b> &middot; Sueno: <b>7 h, en cama 11 pm</b>.</li>
-          <li>Proximo control: <b>~09 nov 2026</b> (estimado a dos meses, como el ciclo anterior).</li>
         </ul>
       </div>
     </details>
@@ -648,12 +698,13 @@
     <h2>Notas clave</h2>
     <ul>
       <li><b>Tu semana:</b> Lun dia 1 &middot; Mar dia 2 &middot; Mie dia 3 &middot; Jue cardio (dia 6) &middot; Vie dia 4 &middot; Sab dia 5 &middot; Dom descanso activo (caminata 30-45 min). Asi los brazos (dias 1, 3 y 4) siempre tienen 48 h para recuperarse. Si pierdes un dia, corre la semana entera: nunca juntes dos dias de brazos ni los dos de pierna.</li>
+      <li><b>Orden de los ejercicios:</b> primero lo pesado y con barra, despues poleas y maquinas, y al final brazos y core. Lo que haces primero es lo que mas fuerza gana, y con la espalda fresca la barra es mas segura; para el tamano del musculo, el orden casi no cambia nada. Si una maquina esta ocupada, adelanta otra de las de despues, pero no dejes la barra para el final.</li>
       <li><b>Brazos, tu prioridad:</b> 3 veces por semana, 15 series de biceps y 15 de triceps (la rutina del entrenador traia 15 y 6). El triceps es 2/3 del tamano del brazo, por eso va primero en las superseries y se trabaja desde tres angulos, incluido sobre la cabeza. Baja cada rep en 2-3 seg, estira del todo y la ultima serie al fallo.</li>
       <li><b>Brazos que se vean:</b> tu InBody marca 1 kg de grasa en cada brazo (184% del estandar). Parte del brazo que "no crece" esta tapado: los brazos si ganaron +0.2 kg de musculo cada uno desde julio, y se notara mas al bajar esa grasa.</li>
       <li><b>Piernas, sin recortes:</b> el volumen extra de brazos no le quita nada a la pierna, que sigue al 91% del estandar y casi igual que en julio (y con muy pocos registros en la app). Los dias 2 y 5 no se saltan.</li>
-      <li><b>PR y fallo:</b> 3 series por ejercicio y la ultima al fallo tecnico &mdash; que no salga ni una rep mas con buena forma. La excepcion son la sentadilla, el peso muerto y la zancada con barra: ahi siempre 1-2 reps en reserva, porque el fallo con barra pesada es la espalda redondeada. Cuando registras un peso mayor a tu PR, la app lo corona sola.</li>
+      <li><b>PR y fallo:</b> 3 series por ejercicio y la ultima al fallo tecnico &mdash; que no salga ni una rep mas con buena forma. La excepcion son la sentadilla, el peso muerto, la zancada con barra y la extension lumbar: ahi siempre 1-2 reps en reserva, porque el fallo es la espalda redondeada. Cuando registras un peso mayor a tu PR, la app lo corona sola.</li>
       <li><b>Hombros:</b> 9 series de laterales a la semana (dias 1, 3 y 4) para la anchura, y face pull el dia 3 para la parte de atras del hombro, que equilibra todo el press.</li>
-      <li><b>Doble progresion:</b> con rangos como 8-10 o 12-15, primero sube las reps con el mismo peso; cuando completes las 3 series en el tope del rango, sube 1-2.5 kg. La app te lo sugiere al cerrar dos semanas seguidas con el mismo peso.</li>
+      <li><b>Doble progresion:</b> con rangos como 8-10 o 12-15, primero sube las reps con el mismo peso; cuando completes las 3 series en el tope del rango, sube lo minimo: 1-2.5 kg, o 5 kg si ya mueves 40 o mas. La app te lo sugiere al cerrar dos sesiones seguidas con el mismo peso.</li>
       <li><b>Descansos:</b> los del entrenador &mdash; 2 min en compuestos, 1 min en aislamientos cortos y core. En las superseries de brazos no hay pausa entre el par: el descanso (75-90 s) corre al marcar el segundo. Biceps y triceps se turnan, asi que ahorras tiempo sin perder fuerza.</li>
       <li><b>Calentamiento:</b> 8-10 min antes de cada sesion: cardio suave, movilidad y series de aproximacion del primer ejercicio. Nada de estiramientos largos antes de las pesas, que restan fuerza: dejalos para el final o el dia 6.</li>
       <li><b>Grasa abdominal:</b> tu tronco guarda 10.1 kg de grasa (251% del estandar), mas de la mitad de toda tu grasa, y la visceral esta en 8 (el limite sano es 9). No se quema con abdominales: la bajan el deficit de 1500 kcal, la caminata inclinada al final de los dias 1, 3 y 4, el cardio del jueves, la caminata del domingo y 9000 pasos al dia. Mide tu cintura cada semana en Progreso: suele bajar antes que la bascula.</li>
@@ -677,13 +728,13 @@
 
 <script>
 const DAYS = [
-  { id:'d1', name:'Dia 1', tag:'Pecho + Espalda + Brazos (Superior)', tagClass:'arms', note:'Dia de fuerza: los compuestos van en 8-10 reps, asi que aqui se mueve el peso alto. Press y remo primero, con el cuerpo fresco. Cierra con la primera dosis de brazos de la semana, superserie de triceps y biceps, y con laterales para la anchura de hombros.',
+  { id:'d1', name:'Dia 1', tag:'Pecho + Espalda + Brazos (Superior)', tagClass:'arms', note:'Dia de fuerza: los compuestos van en 8-10 reps, asi que aqui se mueve el peso alto. Press, remo y jalon van primero, con el cuerpo fresco, y las aperturas despues, cuando ya no le quitan fuerza a nada. Cierra con la primera dosis de brazos de la semana, superserie de triceps y biceps, y con laterales para la anchura de hombros.',
     ex:[
       {n:'Calentamiento superior (pecho y espalda)', s:'8-10 min', sets:1, r:0, x:true, m:'Calentamiento', t:'1) 5 min de remo o eliptica suave. 2) Movilidad de hombros: 10 circulos de brazos hacia adelante y 10 hacia atras, 10 aperturas con banda o palo y 15 rotaciones externas con polea ligera. 3) Series de aproximacion del press con barra: 1x10 solo con la barra y 1x5 con la mitad de tu peso de trabajo. Sin estiramientos largos antes de las pesas: restan fuerza.'},
       {n:'Press horizontal con barra libre', s:'3x8-10', sets:3, r:120, m:'Pectorales', t:'Escapulas juntas y pegadas al banco, pies firmes. Baja la barra al pecho medio en 2 seg y sube sin rebotar. Es tu press mas pesado de la semana: en la ultima serie pide que alguien te asista.'},
-      {n:'Aperturas en maquina', s:'3x10', sets:3, r:60, m:'Pectorales', t:'Espalda pegada al respaldo, codos semiflexionados y fijos. Junta los brazos al frente apretando el pecho 1 seg y abre lento hasta sentir el estiramiento, sin pasar la linea de los hombros.'},
       {n:'Remo agarre supino en barra T', s:'3x8-10', sets:3, r:120, m:'Espalda', t:'Torso inclinado y fijo, espalda recta y rodillas algo flexionadas. Palmas hacia arriba: tira hacia el ombligo con los codos pegados al cuerpo y al final junta las escapulas 1 seg, como si apretaras un lapiz entre ellas. Sin impulso lumbar.'},
       {n:'Jalon frontal en polea (agarre prono)', s:'3x10', sets:3, r:120, m:'Espalda', t:'Pecho arriba. Lleva la barra a la clavicula tirando con los codos hacia abajo, sin balancear el torso. Aqui van 10 reps: el dia 3 lo repites con mas reps y menos peso.'},
+      {n:'Aperturas en maquina', s:'3x10', sets:3, r:60, m:'Pectorales', t:'Espalda pegada al respaldo, codos semiflexionados y fijos. Junta los brazos al frente apretando el pecho 1 seg y abre lento hasta sentir el estiramiento, sin pasar la linea de los hombros.'},
       {n:'Extension vertical de codo en polea (agarre neutro)', s:'3x12', sets:3, r:75, m:'Brazos', grp:'g1', t:'Triceps sobre la cabeza: trabaja la cabeza larga, la parte mas grande del triceps y la unica que se estira con el brazo arriba. De espaldas a la polea con la cuerda, codos junto a la cabeza y quietos: baja las manos detras de la nuca hasta sentir el estiramiento y extiende sin mover los codos.'},
       {n:'Flexion de codo con mancuernas (agarre supino)', s:'3x10-12', sets:3, r:75, m:'Brazos', grp:'g1', t:'Empieza con las palmas mirando al cuerpo y gira la muneca al subir hasta que el menique quede arriba: esa rotacion es la que contrae el biceps al maximo. Codos pegados y quietos, baja en 2-3 seg.'},
       {n:'Predicador en maquina (agarre supino)', s:'3x12', sets:3, r:60, m:'Brazos', t:'Axilas bien apoyadas en el pad. Baja controlado casi a extension completa y sube sin despegar los brazos.'},
@@ -691,32 +742,32 @@ const DAYS = [
       {n:'Plank isometrico libre', s:'3x30 seg', sets:3, r:60, m:'Core', grp:'g2', t:'Antebrazos al piso bajo los hombros, cuerpo en linea recta, abdomen y gluteos apretados, sin hundir la cadera. Cuando 30 seg salgan faciles, sube a 45.'},
       {n:'Caminata inclinada final', s:'15-20 min', sets:1, r:0, x:true, m:'Cardio para la grasa abdominal', t:'Cinta al 10-12% de inclinacion y 5-6 km/h, paso firme sin agarrarte de las barras: debes poder hablar pero no cantar. Despues de las pesas no les roba fuerza, y el cardio moderado es lo que mas reduce la grasa visceral, la del abdomen. Si un dia no hay tiempo, no bloquea cerrar la sesion.'},
     ]},
-  { id:'d2', name:'Dia 2', tag:'Cuadriceps + Isquios (Inferior)', tagClass:'legs', note:'La sentadilla abre el dia y se lleva toda tu atencion. Tus piernas son lo que menos avanzo: 91% del estandar en el InBody y casi igual que en julio. Este dia no se salta.',
+  { id:'d2', name:'Dia 2', tag:'Cuadriceps + Isquios (Inferior)', tagClass:'legs', note:'Primero las dos barras, sentadilla y peso muerto, con las piernas y la espalda frescas: si el peso muerto llega con el cuadriceps agotado, lo acaba haciendo la lumbar. Despues las maquinas, donde puedes apretar sin riesgo. Tus piernas son lo que menos avanzo: 91% del estandar en el InBody y casi igual que en julio. Este dia no se salta.',
     ex:[
       {n:'Calentamiento de pierna (sentadilla)', s:'10 min', sets:1, r:0, x:true, m:'Calentamiento', t:'1) 5 min de bicicleta suave. 2) Movilidad: 10 balanceos de pierna adelante y atras y 10 laterales por pierna, 10 sentadillas sin peso con pausa de 2 seg abajo y 10 puentes de gluteo. 3) Aproximacion de la sentadilla: 1x10 con la barra sola, 1x5 al 50% y 1x3 al 75% de tu peso de trabajo.'},
       {n:'Sentadilla libre con barra', s:'3x8-10', sets:3, r:120, m:'Cuadriceps', nf:true, t:'Barra sobre los trapecios, pies al ancho de hombros con las puntas algo afuera. Baja con la espalda neutra hasta que el muslo quede paralelo al piso, rodillas en la linea de los pies, y sube empujando el piso. Primero la tecnica, luego el peso. Termina cada serie con 1-2 reps en reserva: al fallo con barra pesada la espalda se redondea.'},
+      {n:'Peso muerto con barra', s:'3x10', sets:3, r:120, m:'Isquiotibiales', nf:true, t:'Barra rozando las piernas y espalda neutra siempre. Empuja el piso con las piernas y cierra con la cadera. Si la espalda baja se redondea, ese peso es demasiado. Deja 1-2 reps en reserva: el peso muerto nunca va al fallo. Antes de la primera serie, dos de aproximacion: 1x5 al 50% y 1x3 al 75%.'},
       {n:'Prensa inclinada 45 grados', s:'3x12', sets:3, r:120, m:'Cuadriceps', t:'Pies al ancho de hombros en la plataforma. Baja controlado hasta 90 grados sin despegar la lumbar y empuja con toda la planta. No bloquees las rodillas de golpe.'},
       {n:'Extension de cuadriceps en maquina', s:'3x12-15', sets:3, r:120, m:'Cuadriceps', t:'Extiende hasta arriba y aprieta el cuadriceps 1 seg. Baja lento, sin dejar caer la placa.'},
-      {n:'Peso muerto con barra', s:'3x10', sets:3, r:120, m:'Isquiotibiales', nf:true, t:'Barra rozando las piernas y espalda neutra siempre. Empuja el piso con las piernas y cierra con la cadera. Si la espalda baja se redondea, ese peso es demasiado. Deja 1-2 reps en reserva: el peso muerto nunca va al fallo.'},
       {n:'Flexion de isquiotibiales sentado', s:'3x12', sets:3, r:120, m:'Isquiotibiales', t:'Espalda pegada al respaldo y pad ajustado sobre los tobillos. Flexiona llevando los talones abajo y atras, regresa lento.'},
       {n:'Elevacion de talones en maquina parado', s:'3x12-15', sets:3, r:60, m:'Pantorrillas', t:'De pie y con las rodillas rectas: asi trabaja el gemelo, la parte de la pantorrilla que se ve. Baja el talon hasta estirar 1 seg y sube al maximo con pausa arriba. El dia 5 la haces sentado para el soleo.'},
     ]},
-  { id:'d3', name:'Dia 3', tag:'Espalda + Pecho + Brazos (Superior)', tagClass:'arms', note:'Mismos musculos que el dia 1, pero con mas reps y menos peso: aqui manda el control. Bajadas de 2-3 seg y aprieta cada repeticion. Antes del abdomen van la segunda dosis de brazos y el par de hombros (laterales y face pull), los dos en superserie.',
+  { id:'d3', name:'Dia 3', tag:'Espalda + Pecho + Brazos (Superior)', tagClass:'arms', note:'Mismos musculos que el dia 1, pero con mas reps y menos peso: aqui manda el control. Bajadas de 2-3 seg y aprieta cada repeticion. Jalon, remo y press inclinado abren el dia; despues va seguido todo lo de polea. Al final, la segunda dosis de brazos y el par de hombros (laterales y face pull), los dos en superserie, y la lumbar: aqui tiene tres dias para recuperarse antes del peso muerto rumano.',
     ex:[
       {n:'Calentamiento superior (espalda y pecho)', s:'8-10 min', sets:1, r:0, x:true, m:'Calentamiento', t:'1) 5 min de remo o eliptica suave. 2) Colgado de la barra 2x20 seg con los hombros activos, 10 dislocaciones con banda o palo y 15 retracciones de escapulas en la polea con poco peso. 3) Aproximacion del jalon: 1x12 con la mitad de tu peso de trabajo.'},
       {n:'Jalon frontal en polea (agarre prono) 12-15', s:'3x12-15', sets:3, r:120, m:'Dorsales', t:'El jalon del dia 1 con menos peso y mas reps: pecho arriba, barra a la clavicula tirando con los codos y 1 seg de pausa abajo apretando la espalda. La app lo guarda aparte del de 10 reps.'},
       {n:'Remo agarre neutro con mancuerna', s:'3x12-15', sets:3, r:120, m:'Dorsales', t:'Apoyate en el banco con la espalda plana. Tira la mancuerna hacia la cadera sin rotar el torso.'},
+      {n:'Press inclinado con mancuernas', s:'3x12', sets:3, r:120, m:'Pectorales', t:'Banco a 30-45 grados. Baja hasta sentir el estiramiento del pecho y sube sin chocar las mancuernas arriba. Es tu primer empuje del dia: antes haz 1x10 con mancuernas ligeras.'},
       {n:'Extension para dorsales con barra', s:'3x12', sets:3, r:120, m:'Dorsales', t:'Brazos casi rectos: empuja la barra hasta la cadera usando el dorsal, sin flexionar los codos.'},
-      {n:'Press inclinado con mancuernas', s:'3x12', sets:3, r:120, m:'Pectorales', t:'Banco a 30-45 grados. Baja hasta sentir el estiramiento del pecho y sube sin chocar las mancuernas arriba.'},
       {n:'Cruce de poleas de arriba hacia abajo', s:'3x12', sets:3, r:120, m:'Pectorales', t:'Poleas altas y un paso al frente con el torso algo inclinado. Baja las manos en arco hasta cruzarlas frente a la cadera apretando el pecho 1 seg, y sube controlado hasta sentir el estiramiento. Codos apenas flexionados y fijos.'},
       {n:'Jalon de triceps en polea alta (cuerda)', s:'3x12-15', sets:3, r:75, m:'Brazos', grp:'g1', t:'Cabeza lateral, la que da forma de herradura al brazo. Codos pegados al costado y quietos; empuja hacia abajo y al final separa las puntas de la cuerda apretando 1 seg. No te inclines para ayudarte con el peso del cuerpo.'},
       {n:'Flexion de codo en banco inclinado (mancuernas)', s:'3x12', sets:3, r:75, m:'Brazos', grp:'g1', t:'Cabeza larga del biceps, la unica que se estira con el brazo detras del cuerpo. Banco a 45-60 grados, deja los brazos colgando atras y sube sin adelantar el codo. Baja hasta estirar del todo: ahi esta el estimulo.'},
-      {n:'Abduccion de hombros en polea', s:'3x15', sets:3, r:60, m:'Deltoides', grp:'g2', t:'Polea baja del lado contrario, con el cable cruzando por delante del cuerpo. Sube el brazo de lado hasta la altura del hombro liderando con el codo y baja en 2-3 seg. El cable mantiene la tension abajo, donde la mancuerna no hace nada. Las 15 son por brazo.'},
+      {n:'Abduccion de hombros en polea', s:'3x15', sets:3, r:60, m:'Deltoides', grp:'g2', t:'Polea baja del lado contrario, con el cable cruzando por delante del cuerpo. Sube el brazo de lado hasta la altura del hombro liderando con el codo y baja en 2-3 seg. El cable mantiene la tension abajo, donde la mancuerna no hace nada. Las 15 son por brazo. Antes de empezar deja la cuerda puesta en la otra torre, a la altura de la cara, para pasar al face pull sin pausa.'},
       {n:'Face pull en polea alta (cuerda)', s:'3x15', sets:3, r:75, m:'Deltoides', grp:'g2', t:'Polea a la altura de la cara con la cuerda. Tira hacia la frente separando las manos, codos altos y hacia atras, hasta que los punos queden junto a las orejas; aprieta 1 seg. Peso moderado: es para el hombro de atras y la postura, no para cargar.'},
-      {n:'Flexion de tronco en colchoneta', s:'3x15', sets:3, r:60, m:'Core', t:'Lumbar pegada al piso, sube enrollando el tronco y exhala arriba. No tires del cuello con las manos.'},
+      {n:'Extension lumbar en banco inclinado', s:'3x12', sets:3, r:60, m:'Core', nf:true, t:'Cadera apoyada en el pad y brazos cruzados al pecho. Baja con la espalda neutra y sube hasta dejar el cuerpo en linea recta, sin pasarte hacia atras. Protege tu espalda para el peso muerto y la sentadilla. Sin disco si la notas cargada del dia 2, y deja 1-2 reps en reserva.'},
       {n:'Caminata inclinada final', s:'15-20 min', sets:1, r:0, x:true, m:'Cardio para la grasa abdominal', t:'Cinta al 10-12% de inclinacion y 5-6 km/h, paso firme sin agarrarte de las barras: debes poder hablar pero no cantar. Despues de las pesas no les roba fuerza, y el cardio moderado es lo que mas reduce la grasa visceral, la del abdomen. Si un dia no hay tiempo, no bloquea cerrar la sesion.'},
     ]},
-  { id:'d4', name:'Dia 4', tag:'Hombros + Brazos (Superior)', tagClass:'arms', note:'Tu dia fuerte de brazos. En cada superserie va primero el triceps: es 2/3 del tamano del brazo y el que menos trabajo tenia. Sin pausa dentro del par; el descanso corre al terminar el segundo.',
+  { id:'d4', name:'Dia 4', tag:'Hombros + Brazos (Superior)', tagClass:'arms', note:'Tu dia fuerte de brazos. En cada superserie va primero el triceps: es 2/3 del tamano del brazo y el que menos trabajo tenia. Sin pausa dentro del par; el descanso corre al terminar el segundo. Cierra con abdomen y no con lumbar, para que la espalda llegue fresca al dia 5.',
     ex:[
       {n:'Calentamiento de hombros y codos', s:'8-10 min', sets:1, r:0, x:true, m:'Calentamiento', t:'1) 5 min de eliptica suave. 2) Manguito rotador: 2x15 rotaciones externas con polea ligera por brazo y 15 elevaciones laterales sin peso. 3) Codos: 15 extensiones de triceps y 15 curls con un peso muy ligero. 4) Aproximacion del press de hombros: 1x10 con mancuernas ligeras.'},
       {n:'Press vertical de hombros con mancuernas', s:'3x12', sets:3, r:120, m:'Deltoides', t:'Sentado con respaldo, abdomen firme y sin arquear la lumbar. Baja las mancuernas a la altura de las orejas y sube sin chocarlas arriba.'},
@@ -726,17 +777,17 @@ const DAYS = [
       {n:'Extension vertical de codo en polea (agarre supino)', s:'3x12-15', sets:3, r:75, m:'Brazos', grp:'g2', t:'Frente a la polea alta, barra con las palmas hacia arriba y codos pegados al costado. Extiende hasta abajo apretando el triceps 1 seg; solo se mueve el antebrazo. Con este agarre se mueve menos peso: es normal.'},
       {n:'Flexion de codo con agarre neutro alternado', s:'3x12', sets:3, r:75, m:'Brazos', grp:'g2', t:'Curl martillo alternado: palmas enfrentadas y codo fijo al costado. Sube un brazo, bajalo controlado y sigue con el otro, sin columpiar el torso. Engrosa el brazo desde el braquial.'},
       {n:'Fondos para triceps en maquina', s:'3x15', sets:3, r:60, m:'Brazos', t:'Espalda pegada al respaldo y codos cerrados apuntando atras. Empuja hasta extender los brazos sin bloquear de golpe y sube controlado hasta codos a 90 grados. Ultima serie al fallo: aqui se vacia el triceps.'},
-      {n:'Extension lumbar en banco inclinado', s:'3x12', sets:3, r:60, m:'Core', t:'Cadera apoyada en el pad y brazos cruzados al pecho. Baja con la espalda neutra y sube hasta dejar el cuerpo en linea recta, sin pasarte hacia atras. Protege tu espalda para el peso muerto y la sentadilla.'},
+      {n:'Flexion de tronco en colchoneta', s:'3x15', sets:3, r:60, m:'Core', t:'Lumbar pegada al piso, sube enrollando el tronco y exhala arriba. No tires del cuello con las manos.'},
       {n:'Caminata inclinada final', s:'15-20 min', sets:1, r:0, x:true, m:'Cardio para la grasa abdominal', t:'Cinta al 10-12% de inclinacion y 5-6 km/h, paso firme sin agarrarte de las barras: debes poder hablar pero no cantar. Despues de las pesas no les roba fuerza, y el cardio moderado es lo que mas reduce la grasa visceral, la del abdomen. Si un dia no hay tiempo, no bloquea cerrar la sesion.'},
     ]},
-  { id:'d5', name:'Dia 5', tag:'Isquios + Gluteos + Cuadriceps (Inferior)', tagClass:'legs', note:'Cadena posterior. La flexion de isquios abre el dia para que el peso muerto rumano llegue con la pierna caliente; la bulgara le da al cuadriceps su segunda dosis de la semana, y gluteo y pantorrilla cierran. Tan importante como el dia 2: la pierna es lo que va mas atrasado.',
+  { id:'d5', name:'Dia 5', tag:'Isquios + Gluteos + Cuadriceps (Inferior)', tagClass:'legs', note:'Cadena posterior. El peso muerto rumano abre el dia con isquios y espalda frescos (la pierna ya llega caliente: el calentamiento trae una serie ligera de flexion de isquios). La zancada con barra va segunda porque pide equilibrio. La bulgara le da al cuadriceps su segunda dosis de la semana y las maquinas cierran. Tan importante como el dia 2: la pierna es lo que va mas atrasado.',
     ex:[
-      {n:'Calentamiento de pierna (peso muerto)', s:'10 min', sets:1, r:0, x:true, m:'Calentamiento', t:'1) 5 min de bicicleta o caminata inclinada. 2) Movilidad: 10 buenos dias sin peso (bisagra de cadera con la espalda recta), 10 puentes de gluteo con pausa de 2 seg y 10 abducciones de pie por pierna. 3) Aproximacion: 1x12 ligera de flexion de isquios y 1x8 de peso muerto rumano al 50%.'},
-      {n:'Flexion de isquiotibiales sentado', s:'3x12', sets:3, r:120, m:'Isquiotibiales', t:'Espalda pegada al respaldo y pad ajustado sobre los tobillos. Flexiona llevando los talones abajo y atras, regresa lento.'},
+      {n:'Calentamiento de pierna (peso muerto)', s:'10 min', sets:1, r:0, x:true, m:'Calentamiento', t:'1) 5 min de bicicleta o caminata inclinada. 2) Movilidad: 10 buenos dias sin peso (bisagra de cadera con la espalda recta), 10 puentes de gluteo con pausa de 2 seg y 10 abducciones de pie por pierna. 3) Aproximacion: 1x12 ligera de flexion de isquios y peso muerto rumano 1x8 al 50% y 1x5 al 75%.'},
       {n:'Peso muerto rumano con barra', s:'3x12', sets:3, r:120, m:'Isquiotibiales', nf:true, t:'Rodillas apenas flexionadas y fijas, barra pegada a las piernas. Lleva la cadera atras bajando la barra hasta media espinilla, o hasta donde la espalda siga recta, y sube apretando el gluteo: debes sentir el isquio estirado. Empieza mas ligero que el peso muerto del dia 2 y deja 1-2 reps en reserva.'},
       {n:'Zancada con desplazamiento con barra', s:'3x12', sets:3, r:120, m:'Gluteos', nf:true, t:'Barra sobre los trapecios y pasos largos alternando piernas: la rodilla trasera baja casi al piso con el torso vertical, y empujas con el talon delantero para avanzar. Si pierdes el equilibrio, empieza con mancuernas. Deja 1-2 reps en reserva: con barra y en movimiento, el fallo es caerse.'},
       {n:'Extension de cadera en rack libre', s:'3x12', sets:3, r:120, m:'Gluteos', t:'Hip thrust: espalda alta apoyada en el banco y barra sobre la cadera con almohadilla. Empuja con los talones hasta dejar el tronco paralelo al piso y aprieta el gluteo 1 seg arriba, sin arquear la lumbar.'},
       {n:'Sentadilla bulgara libre', s:'3x12', sets:3, r:120, m:'Cuadriceps', t:'Empeine trasero sobre el banco y el pie delantero lo bastante adelante para que, al bajar, la rodilla no pase mucho la punta. Baja vertical con el torso recto hasta que el muslo delantero quede paralelo y sube empujando con todo el pie. Las 12 son por pierna: empieza sin peso y luego con mancuernas.'},
+      {n:'Flexion de isquiotibiales sentado', s:'3x12', sets:3, r:120, m:'Isquiotibiales', t:'Espalda pegada al respaldo y pad ajustado sobre los tobillos. Flexiona llevando los talones abajo y atras, regresa lento.'},
       {n:'Abduccion de cadera en maquina sentado', s:'3x15', sets:3, r:60, m:'Gluteos', t:'Gluteo medio: espalda pegada al respaldo, abre las rodillas contra los pads con pausa de 1 seg afuera y regresa lento, sin que la placa golpee.'},
       {n:'Elevacion de talones en maquina sentado', s:'3x15', sets:3, r:60, m:'Pantorrillas', t:'Rango completo: estira abajo 1 seg y sube al maximo apretando la pantorrilla.'},
     ]},
@@ -1215,13 +1266,11 @@ const CONTROL_ACTUAL = '2026-09-09';
 const PESO_CONTROL = 70.3;
 const NEXT_CONTROL = '2026-11-09';   // estimado: dos meses despues, como el ciclo anterior
 const APP_KEY = 'arnold-app-v4';
-const APP_VERSION = 5.8; // 5.7: rutina del control 09.09.2026 (los pesos siguen guardados por NOMBRE)
+const APP_VERSION = 5.9; // 5.7: rutina del control 09.09.2026 (los pesos siguen guardados por NOMBRE)
                          // 5.8: laterales dias 1 y 3, face pull, rumano y bulgara el dia 5, talones de pie el dia 2
+                         // 5.9: mismos ejercicios y series en otro orden (barra primero); la lumbar pasa al dia 3 y el abdomen al 4
 const CLOUD_URL = 'https:/'+'/script.google.com/macros/s/AKfycbzeTAA8tWMMTQy__gEaP7bscG6ZJG-XDHmdZg-mJcsN50gWdUEIEv0HkYL-aScSwRqZ-A/exec';
 const CLOUD_TOKEN = 'arnold-2026-fxt-7391';
-// Vacia a proposito: este HTML es publico (GitHub), y una clave escrita aqui la puede usar
-// cualquiera. La app la pide una vez por dispositivo y la guarda solo en ese dispositivo.
-const GEMINI_KEY = '';
 
 let app = {
   training: { days:{}, lastDone:{} },
@@ -1246,10 +1295,10 @@ let infoDiaAbierta = false;
 let recAbierta = false;
 try{ recAbierta = localStorage.getItem('rec-abierta') === '1'; }catch(e){}
 
-function todayStr(){
-  const d = new Date();
+function isoDe(d){
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
+function todayStr(){ return isoDe(new Date()); }
 function prettyDate(iso){
   const [y,m,dd] = iso.split('-');
   const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -1378,27 +1427,46 @@ function normalizeApp(){
   if(!Array.isArray(app.nutrition.history)) app.nutrition.history = [];
   if(typeof app.nutrition.water !== 'number') app.nutrition.water = 0;
   if(!app.nutrition.date) app.nutrition.date = todayStr();
-  if(app.nutrition.date !== todayStr()){
-    const tot = totalsOf(app.nutrition.foods);
-    if(app.nutrition.foods.length){
-      app.nutrition.history.push({ date: app.nutrition.date, kcal: tot.kcal, p: tot.p, c: tot.c, g: tot.g });
-      app.nutrition.history = app.nutrition.history.slice(-14);
-    }
-    app.nutrition.date = todayStr();
-    app.nutrition.foods = [];
-    app.nutrition.water = 0;
-    // OJO: guardar solo en el dispositivo, SIN tocar updatedAt. Si lo tocaramos,
-    // un dispositivo con datos viejos (un PC que llevaba dias cerrado) pareceria
-    // el mas reciente al sincronizar y sobrescribiria la nube buena.
-    try{ localStorage.setItem(APP_KEY, JSON.stringify(app)); }catch(e){}
-  }
+  cambiarDiaNutricion();
+}
+
+// Pasa las comidas del dia al historial. Si ese dia ya tenia algo (pulsaste "Nuevo dia" y seguiste
+// comiendo) se suma: antes solo contaba la primera parte.
+function comidasAlHistorial(nu){
+  if(!nu.foods.length) return;
+  const t = totalsOf(nu.foods);
+  const ya = nu.history.find(h=>h.date === nu.date);
+  if(ya) ['kcal','p','c','g'].forEach(k=>{ ya[k] = (ya[k] || 0) + t[k]; });
+  else nu.history.push({ date: nu.date, kcal: t.kcal, p: t.p, c: t.c, g: t.g });
+  nu.history = nu.history.slice(-14);
+}
+// Si la lista es de otro dia, la archiva y empieza una nueva. Se llama al cargar y tambien con la
+// app abierta: antes, sin cerrarla, el desayuno se sumaba al dia anterior.
+function cambiarDiaNutricion(){
+  const nu = app.nutrition;
+  if(nu.date === todayStr()) return false;
+  comidasAlHistorial(nu);
+  nu.date = todayStr(); nu.foods = []; nu.water = 0;
+  // OJO: guardar solo en el dispositivo, SIN tocar updatedAt. Si lo tocaramos,
+  // un dispositivo con datos viejos (un PC que llevaba dias cerrado) pareceria
+  // el mas reciente al sincronizar y sobrescribiria la nube buena.
+  try{ localStorage.setItem(APP_KEY, JSON.stringify(app)); }catch(e){}
+  return true;
+}
+
+// Todo lo que llega guardado (nube, copia de seguridad, este dispositivo) entra sin < > ni comillas
+// dobles: los nombres acaban dentro del HTML, y la direccion y el token de la nube son publicos.
+function limpiarDato(k, v){
+  if(typeof v === 'string') return v.replace(/[<>]/g, '').replace(/"/g, "'");
+  if(v && typeof v === 'object') Object.keys(v).forEach(x=>{ if(/[<>"]/.test(x)) delete v[x]; });
+  return v;
 }
 
 let hadLocalAtLoad = false;
 function loadLocal(){
   try{
     const raw = localStorage.getItem(APP_KEY);
-    if(raw){ app = JSON.parse(raw); hadLocalAtLoad = true; }
+    if(raw){ app = JSON.parse(raw, limpiarDato); hadLocalAtLoad = true; }
   }catch(e){}
   normalizeApp();
 }
@@ -1412,20 +1480,50 @@ let cloudTimer = null, retryTimer = null, syncing = false;
 function hora(){ const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
 function isDirty(){ return (app.updatedAt||0) > pushedAt; }
 
+// Si la semana se reinicio en un lado y el otro no se entero, ese otro la cierra tambien antes de
+// mezclar. Sin esto, reiniciar antes de que cargara la nube traia de vuelta las series viejas.
+function igualarSemana(a, b){
+  [a, b].forEach(x=>{
+    if(!x.training) x.training = {};
+    ['days', 'lastDone'].forEach(k=>{ if(!x.training[k]) x.training[k] = {}; });
+  });
+  const sa = a.training.semana || 0, sb = b.training.semana || 0;
+  if(sa > sb) cerrarSemana(b, sa); else if(sb > sa) cerrarSemana(a, sb);
+}
+// Une dos historiales de pesos por fecha. Si las dos tienen esa fecha, manda la de a.
+function unirHistorial(a, b){
+  let cambio = false;
+  Object.keys(b || {}).forEach(k=>{
+    const mio = a[k] || [];
+    const junto = mio.concat((b[k] || []).filter(x=>x && x.d && !mio.some(y=>y.d === x.d))).sort((x,y)=>x.d<y.d?-1:1).slice(-12);
+    if(JSON.stringify(junto) !== JSON.stringify(mio)){ a[k] = junto; cambio = true; }
+  });
+  return cambio;
+}
+
 function mergeApp(base, local){
   // La nube es la base; encima va solo lo registrado en este dispositivo sin conexion.
   if(!base || typeof base !== 'object') return local;
   base.training = base.training || { days:{}, lastDone:{} };
   base.training.days = base.training.days || {};
   base.training.lastDone = base.training.lastDone || {};
+  igualarSemana(local, base);
   const lt = local.training || {};
+  // Ejercicio por ejercicio: antes, una sola serie marcada aqui borraba el resto del dia de la nube
   Object.keys(lt.days||{}).forEach(id=>{
-    const ld = lt.days[id];
-    const tocado = ld && (ld.finished
-      || Object.values(ld.sets||{}).some(a=>Array.isArray(a)&&a.some(Boolean))
-      || Object.values(ld.weights||{}).some(w=>w));
-    if(tocado) base.training.days[id] = ld;
+    const ld = lt.days[id] || {}, bd = base.training.days[id] || (base.training.days[id] = { sets:{}, weights:{}, finished:false });
+    if(!bd.sets) bd.sets = {};
+    if(!bd.weights) bd.weights = {};
+    Object.keys(ld.sets || {}).forEach(n=>{
+      const l = ld.sets[n], b = bd.sets[n];
+      if(!Array.isArray(l) || !l.some(Boolean)) return;
+      bd.sets[n] = Array.isArray(b) && b.length === l.length ? l.map((v,i)=>v || b[i]) : l;
+    });
+    Object.keys(ld.weights || {}).forEach(n=>{ if(ld.weights[n]) bd.weights[n] = ld.weights[n]; });
+    if(ld.finished) bd.finished = true;
   });
+  base.histPesos = base.histPesos || {};
+  unirHistorial(base.histPesos, local.histPesos);
   Object.keys(lt.lastDone||{}).forEach(k=>{
     if(!base.training.lastDone[k] || lt.lastDone[k] > base.training.lastDone[k]) base.training.lastDone[k] = lt.lastDone[k];
   });
@@ -1441,14 +1539,19 @@ function mergeApp(base, local){
   });
   base.body.log.sort((a,b)=>a.date<b.date?-1:1);
   const ln = local.nutrition, bn = base.nutrition;
-  if(ln && bn && ln.date === bn.date){
-    bn.foods = (bn.foods||[]).concat(ln.foods||[]);
-    bn.water = Math.max(bn.water||0, ln.water||0);
-    bn.favorites = bn.favorites || [];
+  if(ln && !bn) base.nutrition = ln;
+  if(ln && bn){
+    ['foods', 'favorites', 'history'].forEach(k=>{ if(!Array.isArray(bn[k])) bn[k] = []; });
+    // La nube se quedo en otro dia: ese dia pasa a su historial y se abre el de hoy. Antes, si iOS
+    // borraba los datos, el primer desayuno se llevaba por delante el historial y los frecuentes
+    if(ln.date > bn.date){ comidasAlHistorial(bn); bn.date = ln.date; bn.foods = []; bn.water = 0; }
+    if(ln.date === bn.date){
+      bn.foods = bn.foods.concat(ln.foods||[]);
+      bn.water = Math.max(bn.water||0, ln.water||0);
+    }
     (ln.favorites||[]).forEach(f=>{ if(!bn.favorites.some(x=>x.n===f.n)) bn.favorites.push(f); });
-  } else if(ln && (ln.foods||[]).length && (!bn || ln.date > bn.date)){
-    base.nutrition = ln;
   }
+  base.saludManual = Object.assign({}, base.saludManual, local.saludManual);
   ['medidas', 'brazos'].forEach(k=>{
     base[k] = Array.isArray(base[k]) ? base[k] : [];
     (local[k] || []).forEach(e=>{
@@ -1467,11 +1570,15 @@ function absorberDeLaNube(cloud){
   // Una nube con la rutina vieja se archiva antes: sus dias no se mezclan con los nuevos
   migrarRutina(cloud);
   let cambio = false;
+  const semanaAntes = app.training.semana;
+  igualarSemana(app, cloud);
+  if(app.training.semana !== semanaAntes) cambio = true;
   const cn = cloud.nutrition || {};
 
   const hist = app.nutrition.history || (app.nutrition.history = []);
   (cn.history || []).forEach(h=>{
-    if(h && h.date && !hist.some(x=>x.date === h.date)){ hist.push(h); cambio = true; }
+    // El dia abierto no: sus comidas estan en la lista de hoy y se contarian dos veces
+    if(h && h.date && h.date !== app.nutrition.date && !hist.some(x=>x.date === h.date)){ hist.push(h); cambio = true; }
   });
   hist.sort((a,b)=>a.date<b.date?-1:1);
   app.nutrition.history = hist.slice(-14);
@@ -1492,9 +1599,7 @@ function absorberDeLaNube(cloud){
   Object.keys(cloud.prevWeights || {}).forEach(k=>{
     if(app.prevWeights[k] === undefined){ app.prevWeights[k] = cloud.prevWeights[k]; cambio = true; }
   });
-  Object.keys(cloud.histPesos || {}).forEach(k=>{
-    if(!app.histPesos[k]){ app.histPesos[k] = cloud.histPesos[k]; cambio = true; }
-  });
+  if(unirHistorial(app.histPesos, cloud.histPesos)) cambio = true;
   Object.keys(cloud.saludManual || {}).forEach(d=>{
     if(!app.saludManual[d]){ app.saludManual[d] = cloud.saludManual[d]; cambio = true; }
   });
@@ -1538,19 +1643,20 @@ function absorberDeLaNube(cloud){
 async function syncCloud(){
   if(!CLOUD_URL || syncing) return;
   syncing = true;
-  if(!cloudReady) setSaveHint('Cargando tus datos de la nube...');
+  if(!cloudReady){ setSaveHint('Cargando tus datos de la nube...'); iaPintar(); }
   try{
     const ctrl = new AbortController();
     const to = setTimeout(()=>ctrl.abort(), 12000);
     const res = await fetch(CLOUD_URL+'?token='+encodeURIComponent(CLOUD_TOKEN), { signal: ctrl.signal });
     clearTimeout(to);
-    const data = await res.json();
+    const data = JSON.parse(await res.text(), limpiarDato);
     const cloud = data && data.app;
     if(data && data.salud && typeof data.salud === 'object') salud = data.salud;
     const firstSync = !cloudReady;
     cloudReady = true;
     lastSyncAt = Date.now();
     clearTimeout(retryTimer); retryTimer = null;
+    iaAlSincronizar(data && data.ia);
     if(cloud && firstSync && !hadLocalAtLoad && (app.updatedAt||0) > 0){
       // iOS borro el almacenamiento local y el usuario ya registro cosas antes de que
       // cargara la nube: combinar ambos, jamas sobrescribir la nube con datos vacios.
@@ -1590,6 +1696,7 @@ async function syncCloud(){
     }
   } finally {
     syncing = false;
+    iaPintar();
   }
 }
 async function saveApp(){
@@ -1817,7 +1924,7 @@ function unlockAudioOnce(){
 let timerInt=null, timerLeft=0, timerTotal=0, timerEndAt=0, timerLabel='', timerDone=false, hintTO=null;
 function showSupersetHint(nextName){
   if(timerInt && !timerDone) return; // no pisar un descanso en curso
-  document.getElementById('timerlabel').textContent='Superserie - sin pausa, sigue con: '+nextName;
+  document.getElementById('timerlabel').textContent='Sin pausa: '+nextName;
   document.getElementById('timerclock').textContent='GO';
   document.getElementById('timertrack').style.width='100%';
   document.getElementById('timerbar').classList.add('show');
@@ -1829,7 +1936,7 @@ function startTimer(seconds, label){
   clearTimeout(hintTO);
   clearInterval(timerInt);
   timerTotal=seconds; timerEndAt=Date.now()+seconds*1000; timerLabel=label; timerDone=false;
-  document.getElementById('timerlabel').textContent='Descanso - '+label;
+  document.getElementById('timerlabel').textContent='Sigue: '+label;   // corto: el final del nombre ("agarre supino") es lo que los distingue
   document.getElementById('timerbar').classList.add('show');
   pistaIniciar(seconds, label);
   tickTimer();
@@ -1960,18 +2067,44 @@ function incrementoPeso(kg){
   if(kg < 40) return 2.5;
   return 5;
 }
-// Registra como quedo el ejercicio al cerrar la semana, para poder comparar
-function anotarHistorial(nombre, kg, completo){
+// Registra como quedo el ejercicio, con la fecha en que se ENTRENO. Con la de hoy, reiniciar un
+// lunes y entrenar ese mismo lunes borraba el registro de la semana anterior, y la sugerencia de
+// subir peso llegaba tarde.
+function anotarHistorial(a, nombre, kg, completo, fecha){
   if(!kg || kg <= 0) return;
-  if(!app.histPesos) app.histPesos = {};
-  const h = app.histPesos[nombre] || (app.histPesos[nombre] = []);
-  const hoy = todayStr();
-  if(h.length && h[h.length-1].d === hoy) h.pop();   // una entrada por dia
-  h.push({ d: hoy, kg: kg, ok: !!completo });
-  app.histPesos[nombre] = h.slice(-12);
+  const h = (a.histPesos[nombre] || []).filter(x=>x.d !== fecha);   // una entrada por dia
+  h.push({ d: fecha, kg: kg, ok: !!completo });
+  a.histPesos[nombre] = h.sort((x,y)=>x.d<y.d?-1:1).slice(-12);
 }
-// Sube el peso solo cuando has cerrado DOS semanas seguidas con el mismo:
-// una semana buena puede ser suerte; dos es que el peso se te quedo corto.
+function anotarPR(a, nombre, kg, fecha){
+  if(!(kg > 0) || (a.prs[nombre] && kg <= a.prs[nombre].kg)) return false;
+  a.prs[nombre] = { kg: kg, date: fecha };
+  return true;
+}
+// Vacia la semana de a (esta app, o la copia de la nube) guardando antes lo que se hizo.
+// corte: momento en que se reinicio en otro lado; lo entrenado despues ya es de la semana nueva.
+function cerrarSemana(a, corte){
+  ['prevWeights', 'histPesos', 'prs'].forEach(k=>{ if(!a[k]) a[k] = {}; });
+  const dias = a.training.days, hecho = a.training.lastDone;
+  const limite = corte && (a.updatedAt || 0) > corte ? isoDe(new Date(corte)) : null;
+  // Del dia mas viejo al mas nuevo: si un ejercicio va dos veces por semana, "anterior" es el ultimo
+  Object.keys(dias).sort((x,y)=>(hecho[x]||'') < (hecho[y]||'') ? -1 : 1).forEach(id=>{
+    const ds = dias[id], fecha = hecho[id] || todayStr();
+    if(!ds || (limite && fecha >= limite)) return;
+    Object.keys(ds.weights || {}).forEach(n=>{
+      // Un peso escrito sin ninguna serie marcada no se hizo: no va al historial ni a los PR
+      if(!ds.weights[n] || !seriesHechas(ds, n)) return;
+      a.prevWeights[n] = ds.weights[n];
+      const kg = num(ds.weights[n]);
+      if(!ds.finished) anotarHistorial(a, n, kg, ds.sets[n].every(Boolean), fecha);
+      anotarPR(a, n, kg, fecha);
+    });
+    ds.sets = {}; ds.weights = {}; ds.finished = false;
+  });
+  a.training.semana = corte || Date.now();
+}
+// Sube el peso solo cuando has cerrado DOS sesiones seguidas con el mismo:
+// una buena puede ser suerte; dos es que el peso se te quedo corto.
 function sugerirPeso(nombre){
   const h = (app.histPesos && app.histPesos[nombre]) || [];
   if(!h.length) return null;
@@ -1985,10 +2118,10 @@ function sugerirPeso(nombre){
   if(seguidas >= 2){
     const nuevo = Math.round((ult.kg + incrementoPeso(ult.kg))*10)/10;
     return { kg: nuevo, subir:true, txt:'sube a '+nuevo+' kg',
-             motivo:'cerraste '+seguidas+' semanas con '+ult.kg+' kg' };
+             motivo:'cerraste '+seguidas+' sesiones seguidas con '+ult.kg+' kg' };
   }
   return { kg: ult.kg, subir:false, txt:'repite '+ult.kg+' kg',
-           motivo:'una semana limpia mas y toca subir' };
+           motivo:'una sesion limpia mas y toca subir' };
 }
 
 function restLabel(r){
@@ -2003,7 +2136,7 @@ function exRow(e, i, ds, ssFirst){
   let prevHtml = '';
   if(prev !== undefined && prev !== ''){
     const up = cur && num(cur) > num(prev);
-    prevHtml = `<span class="prevkg ${up?'up':''}">ant: ${prev} kg${up?' +':''}</span>`;
+    prevHtml = `<span class="prevkg ${up?'up':''}">ant: ${escHtml(prev)} kg${up?' +':''}</span>`;
   }
   const pr = app.prs && app.prs[e.n];
   let prHtml = '';
@@ -2017,7 +2150,7 @@ function exRow(e, i, ds, ssFirst){
   if(sug && !cur){
     sugHtml = `<button class="sugchip ${sug.subir?'sube':''}" data-sug="${sug.kg}" data-wi="${i}" title="${sug.motivo}">${sug.txt}</button>`;
   }
-  // Barra pesada (nf): sin fallo, porque ahi el fallo es la espalda redondeada
+  // Barra pesada y lumbar (nf): sin fallo, porque ahi el fallo es la espalda redondeada
   const falloHtml = e.sets > 1 ? (e.nf ? ` &middot; <span>1-2 reps en reserva</span>` : ` &middot; <span class="fallo">ultima al fallo</span>`) : '';
   const dots = ds.sets[e.n].map((v,si)=>`<button class="setdot ${v?'done':''}" data-ex="${i}" data-set="${si}">${v?'v':si+1}</button>`).join('');
   const casa = CASA[e.n];
@@ -2049,10 +2182,20 @@ function exRow(e, i, ds, ssFirst){
       <div class="exdemo" id="exdemo-${i}">${zonaHtml}${e.t?`<div class="extip"><b>Tecnica:</b> ${e.t}</div>`:''}${gifHtml}${remHtml}${casaHtml}</div>
       <div class="exrow">
         <div class="setdots">${dots}</div>
-        ${e.r === 0 || / seg/.test(e.s) ? '' : `<div class="wraplabel">${sugHtml}${prevHtml}<span>kg</span><input class="kginput" type="text" inputmode="decimal" placeholder="--" data-wi="${i}" value="${cur||''}"></div>`}
+        ${e.r === 0 || / seg/.test(e.s) ? '' : `<div class="wraplabel">${sugHtml}${prevHtml}<span>kg</span><input class="kginput" type="text" inputmode="decimal" placeholder="--" data-wi="${i}" value="${escHtml(cur||'')}"></div>`}
       </div>
     </div>
   `;
+}
+
+// Que toca tras marcar una serie: otra del mismo ejercicio (en un par, desde el primero) y, si ya
+// esta completo, el siguiente de la lista. Si te saltaste alguno antes, al final vuelve a el.
+function loQueSigue(d, ds, ix){
+  const falta = i=>!d.ex[i].x && ds.sets[d.ex[i].n].some(v=>!v);
+  const par = ix > 0 && d.ex[ix].grp && d.ex[ix-1].grp === d.ex[ix].grp ? [ix-1, ix] : [ix];
+  const orden = par.concat(d.ex.map((e,i)=>i).filter(i=>i > ix), d.ex.map((e,i)=>i).filter(i=>i < ix));
+  const i = orden.find(falta);
+  return i === undefined ? '' : d.ex[i].n;
 }
 
 function renderTraining(){
@@ -2124,12 +2267,12 @@ function renderTraining(){
       renderWeekProgress();
       if(!was){
         const e = d.ex[ex];
-        const remaining = ds.sets[nom].filter(v=>!v).length;
         const nextEx = d.ex[ex+1];
         if(e.grp && nextEx && nextEx.grp === e.grp){
           showSupersetHint(nextEx.n); // primero del par: sin descanso, directo al segundo
-        } else if(e.r > 0 && remaining > 0){
-          startTimer(e.r, e.n);
+        } else {
+          const sigue = loQueSigue(d, ds, ex);
+          if(e.r > 0 && sigue) startTimer(e.r, sigue);
         }
       }
     });
@@ -2182,18 +2325,16 @@ function renderTraining(){
       // serie del abdomen, y por eso casi ninguna sesion se cerraba ni guardaba su historial
       if(!allDone && !confirm('Cerrar la sesion con '+doneSets+' de '+totalSets+' series?\n\nLos ejercicios sin ninguna serie marcada no cuentan para tu historial.')) return;
       ds.finished = true;
-      app.training.lastDone[d.id] = todayStr();
+      // La fecha es la del entreno, aunque la cierres al dia siguiente
+      const fecha = app.training.lastDone[d.id] || (app.training.lastDone[d.id] = todayStr());
       const nuevos = [];
       d.ex.forEach(e=>{
         if(!ds.weights[e.n] || !seriesHechas(ds, e.n)) return;
         app.prevWeights[e.n] = ds.weights[e.n];
         const kg = num(ds.weights[e.n]);
         // Guarda si cerraste TODAS las series con ese peso: de ahi sale la sugerencia
-        anotarHistorial(e.n, kg, Array.isArray(ds.sets[e.n]) && ds.sets[e.n].every(Boolean));
-        if(kg > 0 && (!app.prs[e.n] || kg > app.prs[e.n].kg)){
-          app.prs[e.n] = { kg: kg, date: todayStr() };
-          nuevos.push(e.n + ' - ' + kg + ' kg');
-        }
+        anotarHistorial(app, e.n, kg, ds.sets[e.n].every(Boolean), fecha);
+        if(anotarPR(app, e.n, kg, fecha)) nuevos.push(e.n + ' - ' + kg + ' kg');
       });
       await saveApp();
       renderTraining();
@@ -2221,19 +2362,7 @@ function renderWeekProgress(){
 
 document.getElementById('resetBtn') && document.getElementById('resetBtn').addEventListener('click', async ()=>{
   if(!confirm('Empezar semana nueva: se limpian las series marcadas. Tus kg quedan guardados como referencia "anterior". Continuar?')) return;
-  DAYS.forEach(d=>{
-    const ds = app.training.days[d.id];
-    if(!ds) return;
-    d.ex.forEach(e=>{
-      // Un peso escrito sin ninguna serie marcada no se hizo: no va al historial ni a los PR
-      if(!ds.weights[e.n] || !seriesHechas(ds, e.n)) return;
-      app.prevWeights[e.n] = ds.weights[e.n];
-      const kg = num(ds.weights[e.n]);
-      if(!ds.finished) anotarHistorial(e.n, kg, Array.isArray(ds.sets[e.n]) && ds.sets[e.n].every(Boolean));
-      if(kg > 0 && (!app.prs[e.n] || kg > app.prs[e.n].kg)) app.prs[e.n] = { kg: kg, date: todayStr() };
-    });
-    ds.sets = {}; ds.weights = {}; ds.finished = false;
-  });
+  cerrarSemana(app);
   await saveApp();
   renderTraining();
 });
@@ -2306,7 +2435,7 @@ function renderNutri(){
   if(nu.favorites.length){
     favsWrap.style.display = '';
     document.getElementById('favChips').innerHTML = nu.favorites.map((f,i)=>
-      `<button class="favchip" data-f="${i}">${f.n}<small>${Math.round(f.kcal)} kcal</small><span class="favdel" data-fd="${i}">x</span></button>`
+      `<button class="favchip" data-f="${i}">${escHtml(f.n)}<small>${Math.round(f.kcal)} kcal</small><span class="favdel" data-fd="${i}">x</span></button>`
     ).join('');
     document.querySelectorAll('#favChips .favchip').forEach(btn=>{
       btn.addEventListener('click', async (ev)=>{
@@ -2331,7 +2460,7 @@ function renderNutri(){
     list.innerHTML = nu.foods.map((f,i)=>`
       <div class="fooditem">
         <div>
-          <div class="foodname">${f.n}</div>
+          <div class="foodname">${escHtml(f.n)}</div>
           <div class="foodmacros">P ${Math.round(f.p)}g &middot; C ${Math.round(f.c)}g &middot; G ${Math.round(f.g)}g</div>
         </div>
         <div style="display:flex;align-items:center;gap:4px;">
@@ -2351,6 +2480,7 @@ function renderNutri(){
 
   renderGasto();
   renderHistory();
+  iaPintar();
 }
 
 function renderHistory(){
@@ -2376,165 +2506,427 @@ function renderHistory(){
   }).join('');
 }
 
-/* ---------- Buscar un alimento por su nombre y que la IA rellene los macros ---------- */
-async function buscarAlimentoIA(texto){
-  const key = getGeminiKey();
-  if(!key) throw new Error('sin-key');
-  const body = {
-    contents:[{ parts:[{ text:
-      'Eres nutricionista. El usuario describe en espanol un alimento o plato, a veces con cantidad '
-      + '("2 panes con queso", "200 g de arroz", "un plato de lomo saltado"). Devuelve la estimacion '
-      + 'nutricional TOTAL de lo que describe, no por 100 g. Si no indica cantidad, asume una porcion '
-      + 'normal de adulto e indicala en el campo porcion. Usa referencias de cocina peruana y '
-      + 'latinoamericana cuando corresponda. Se conservador. Alimento: ' + texto }] }],
-    generationConfig:{
-      response_mime_type:'application/json',
-      response_schema:{ type:'OBJECT', properties:{
-        nombre:{type:'STRING'}, porcion:{type:'STRING'}, kcal:{type:'NUMBER'},
-        proteina_g:{type:'NUMBER'}, carbohidratos_g:{type:'NUMBER'}, grasas_g:{type:'NUMBER'}
-      }, required:['nombre','porcion','kcal','proteina_g','carbohidratos_g','grasas_g'] }
-    }
-  };
-  const res = await fetch('https:/'+'/generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key), {
-    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
-  if(!res.ok){
-    if(res.status===400 || res.status===401 || res.status===403){ try{ localStorage.removeItem('gemini-key'); }catch(e){} throw new Error('key-invalida'); }
-    throw new Error('api-'+res.status);
-  }
-  const data = await res.json();
-  const txt = data.candidates && data.candidates[0] && data.candidates[0].content.parts[0].text;
-  if(!txt) throw new Error('sin-respuesta');
-  return JSON.parse(txt);
+/* ---------- IA de Google (Gemini): una sola conexion para todo el analizador ----------
+   La clave se escribe UNA vez y nunca va en este HTML, que es publico. Con el Code.gs nuevo se
+   guarda en la nube y sirve en todos tus dispositivos: la app manda la pregunta a la nube y es
+   la nube quien habla con Google. Con un Code.gs viejo se queda solo en este dispositivo.
+   Un error NUNCA borra la clave: antes cualquier fallo la borraba, y por eso la pedia tanto. */
+const IA_API = 'https:/'+'/generativelanguage.googleapis.com/v1beta/';
+// Google retira modelos cada pocos meses (gemini-2.5-flash se apago el 01-12-2026). Por eso es
+// una lista, del mejor al mas simple: se usa el primero que responda, y el cupo gratis de cada
+// uno va aparte, asi que cuando uno se agota sigue el siguiente.
+const IA_MODELOS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest'];
+let iaNube = null;        // true o false: si la nube tiene clave. null: Code.gs viejo, o aun sin leer
+let iaMemoria = '';       // clave de esta sesion, por si el navegador no deja guardar nada
+let iaPendiente = null;   // lo que ibas a analizar cuando falto la clave: se repite solo al conectar
+let iaIntento = 0;
+const iaPausas = {};      // modelo -> hasta cuando no insistir (sin cupo, saturado o retirado)
+try{ if(localStorage.getItem('ia-nube') === '1') iaNube = true; }catch(e){}
+
+const espera = ms => new Promise(ok=>setTimeout(ok, ms));
+function iaClaveLocal(){
+  try{ return localStorage.getItem('gemini-key') || iaMemoria; }catch(e){ return iaMemoria; }
 }
-function fBuscarEstado(msg, err){
-  const el = document.getElementById('fBuscarEstado');
-  if(!el) return;
+function iaGuardarLocal(clave){
+  iaMemoria = clave;
+  try{
+    if(clave) localStorage.setItem('gemini-key', clave); else localStorage.removeItem('gemini-key');
+    // 'pendiente' = falta guardarla en la nube; '1' = ya esta alli
+    if(clave) localStorage.setItem('ia-subida', 'pendiente'); else localStorage.removeItem('ia-subida');
+    // Pide al navegador que no borre estos datos cuando le falte espacio
+    if(clave && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+  }catch(e){}
+}
+function iaConectada(){ return !!(iaClaveLocal() || iaNube); }
+
+// Una peticion a Google: directa, con la clave de este dispositivo, o a traves de la nube.
+// Devuelve { estado, cuerpo }. estado 0 = no hubo respuesta, y motivo dice por que.
+async function iaPedir(via, ruta, cuerpo, clave){
+  const ctrl = new AbortController();
+  const reloj = setTimeout(()=>ctrl.abort(), cuerpo ? 45000 : 15000);
+  try{
+    const res = via === 'nube'
+      ? await fetch(CLOUD_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, signal: ctrl.signal,
+          body: JSON.stringify({ token: CLOUD_TOKEN, ia: { ruta: ruta, cuerpo: cuerpo } }) })
+      : await fetch(IA_API + ruta + (cuerpo ? '' : '?pageSize=200'), { method: cuerpo ? 'POST' : 'GET', signal: ctrl.signal,
+          headers: Object.assign({ 'x-goog-api-key': clave || iaClaveLocal() }, cuerpo ? {'Content-Type':'application/json'} : {}),
+          body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+    let datos = null;
+    try{ datos = await res.json(); }catch(e){ if(ctrl.signal.aborted) throw e; }
+    if(via === 'nube') return (datos && datos.ia) || { estado:0, motivo:'nube' };
+    return { estado: res.status, cuerpo: datos };
+  }catch(e){
+    return { estado:0, motivo: ctrl.signal.aborted ? 'lento' : 'red' };
+  }finally{ clearTimeout(reloj); }
+}
+// Que significa la respuesta. Solo 'clave' es un problema de la clave: antes lo era cualquier 400
+function iaTipo(r){
+  if(r.estado === 200) return 'ok';
+  if(!r.estado) return r.motivo || 'red';
+  if(r.estado === 429) return 'cupo';
+  if(r.estado >= 500) return 'saturado';
+  const txt = JSON.stringify((r.cuerpo && r.cuerpo.error) || '');
+  if(/location is not supported/i.test(txt)) return 'region';
+  if(r.estado === 401 || /API[_ ]KEY|SERVICE_DISABLED|CONSUMER_/i.test(txt)) return 'clave';
+  return r.estado === 400 ? 'config' : 'modelo';   // 403 o 404: retirado, o fuera del plan gratis
+}
+const IA_MENSAJES = {
+  'sin-clave': 'Primero conecta la IA aqui arriba. Es gratis, se hace una sola vez y al terminar sigo con esto.',
+  'clave': 'Google rechazo la clave guardada: puede que la borraras o que caducara. Pega una nueva aqui arriba y sigo con esto.',
+  'cupo': 'Se acabo el cupo gratis de Google por ahora. Prueba en un rato (el diario se renueva de madrugada) o escribe los macros a mano.',
+  'saturado': 'Google esta saturado ahora mismo. Espera un minuto y vuelve a intentarlo.',
+  'lento': 'Google tarda demasiado en contestar. Vuelve a intentarlo en un momento.',
+  'red': 'Sin conexion con la IA. Revisa tu internet y vuelve a intentarlo.',
+  'region': 'Google no ofrece la IA gratis desde donde estas conectado. Si usas una VPN, apagala.',
+  'region-nube': 'Google no acepta ahora mismo las consultas de tu nube: se confunde con su ubicacion. Pega tu clave tambien en este dispositivo, aqui arriba, y sigo con esto sin pasar por ella.',
+  'modelo': 'Google cambio sus modelos y ninguno de los que conoce la app responde. Avisa para actualizarla.',
+  'config': 'Google no acepto la consulta. Vuelve a intentarlo y, si sigue igual, avisa para corregir la app.',
+  'vacia': 'La IA no dio una respuesta util. Vuelve a intentarlo o describelo de otra forma.',
+  'permiso': 'A tu nube le falta un permiso para hablar con Google: en Apps Script ejecuta la funcion autorizarIA.',
+  'tope': 'Tu nube ya hizo 150 consultas hoy, el tope que la protege. Manana vuelve a funcionar.',
+  'nube': 'Tu nube no contesto bien. Espera un momento y vuelve a intentarlo.'
+};
+function iaLeer(c){
+  const cand = c && c.candidates && c.candidates[0];
+  const txt = ((cand && cand.content && cand.content.parts) || []).filter(p=>p.text && !p.thought).map(p=>p.text).join('');
+  try{ return JSON.parse(txt.replace(/^\s*```(?:json)?|```\s*$/g, '')); }catch(e){ return null; }
+}
+function iaPausar(modelo, tipo, r){
+  const txt = JSON.stringify((r.cuerpo && r.cuerpo.error) || '');
+  let seg = 300;                                              // saturado, lento o respuesta rota
+  if(tipo === 'modelo' || tipo === 'config') seg = 86400;     // retirado, o fuera de tu plan
+  if(tipo === 'cupo'){
+    const pide = /"retryDelay":"(\d+)/.exec(txt);
+    seg = /PerDay/i.test(txt) ? 3600 : Math.max(20, pide ? +pide[1] : 60);
+  }
+  iaPausas[modelo] = Date.now() + seg*1000;
+}
+// Si Google retirara todos los de la lista: los que ofrezca hoy a tu clave, el mas nuevo primero
+async function iaModelosDeHoy(via){
+  const r = await iaPedir(via, 'models');
+  return ((r.cuerpo && r.cuerpo.models) || [])
+    .filter(m=>(m.supportedGenerationMethods || []).indexOf('generateContent') !== -1)
+    .map(m=>String(m.name).replace('models/', ''))
+    .filter(n=>/^gemini-/.test(n) && !/image|tts|audio|live|embed|robot|computer|preview|exp/.test(n) && IA_MODELOS.indexOf(n) === -1)
+    .sort((a,b)=>parseFloat(b.slice(7)) - parseFloat(a.slice(7)) || 0)
+    .slice(0, 6);
+}
+async function iaConModelos(via, partes, esquema, avisar){
+  const ahora = Date.now(), limite = ahora + 80000;
+  const libres = IA_MODELOS.filter(m=>!(iaPausas[m] > ahora));
+  // Todos en pausa: se insiste con los dos que antes se liberan
+  const cola = libres.length ? libres : IA_MODELOS.slice().sort((a,b)=>iaPausas[a]-iaPausas[b]).slice(0, 2);
+  const fallos = [];
+  let buscados = false;
+  for(let i=0; i<cola.length && Date.now() < limite; i++){
+    const conf = { responseMimeType:'application/json', responseSchema: esquema, thinkingConfig:{ thinkingLevel:'LOW' } };
+    const pedir = ()=>iaPedir(via, 'models/' + cola[i] + ':generateContent', { contents:[{ role:'user', parts: partes }], generationConfig: conf });
+    let r = await pedir(), tipo = iaTipo(r);
+    if(tipo === 'red'){ await espera(1500); r = await pedir(); tipo = iaTipo(r); }   // el salto de wifi a datos corta un segundo
+    if(tipo === 'config'){ delete conf.thinkingConfig; r = await pedir(); tipo = iaTipo(r); }   // no todos los modelos lo admiten
+    // Google a veces cree que tu nube esta en un pais sin servicio. Cada intento sale de otro servidor
+    for(let v=0; v<2 && via === 'nube' && tipo === 'region'; v++){ r = await pedir(); tipo = iaTipo(r); }
+    if(via === 'nube' && tipo === 'region') tipo = 'region-nube';
+    if(tipo === 'ok'){
+      const datos = iaLeer(r.cuerpo);
+      if(datos) return datos;
+      tipo = 'vacia';
+    }
+    // Esto no lo arregla otro modelo
+    if(!/^(cupo|saturado|lento|modelo|config|vacia)$/.test(tipo)) throw new Error(tipo);
+    iaPausar(cola[i], tipo, r);
+    fallos.push(tipo);
+    if(i === cola.length-1 && !buscados && fallos.every(f=>f === 'modelo')){ buscados = true; cola.push(...await iaModelosDeHoy(via)); }
+    if(avisar && i < cola.length-1) avisar('Probando con otro modelo de Google...');
+  }
+  // El motivo que mas dice: si alguno solo esta sin cupo o saturado, esperar lo arregla
+  throw new Error(['cupo', 'saturado', 'lento', 'vacia', 'config', 'modelo'].find(t=>fallos.indexOf(t) !== -1) || 'lento');
+}
+// La unica puerta a la IA. Lanza un Error cuyo mensaje es una clave de IA_MENSAJES.
+async function iaPreguntar(partes, esquema, avisar){
+  // Recien abierta en un dispositivo nuevo, la app aun no sabe si la nube ya tiene la clave
+  for(let i=0; i<40 && !iaConectada() && !cloudReady && syncing; i++) await espera(300);
+  const vias = [];
+  if(iaClaveLocal()) vias.push('directa');
+  if(iaNube) vias.push('nube');
+  let fallo = new Error('sin-clave');
+  for(const via of vias){
+    try{
+      const datos = await iaConModelos(via, partes, esquema, avisar);
+      // La de este dispositivo ya no vale y la de la nube si: sobra
+      if(via === 'nube' && fallo.message === 'clave'){ iaGuardarLocal(''); iaPintar(); }
+      return datos;
+    }catch(e){
+      fallo = e;
+      if(e.message !== 'clave' && e.message !== 'red') break;
+    }
+  }
+  throw fallo;
+}
+// Explica un fallo donde lo estabas mirando. Si es de la clave, abre el panel y deja la tarea
+// apuntada: al conectar se repite sola, sin volver a escribir ni a hacer la foto.
+function iaFallo(e, estado, repetir){
+  const tipo = e.message;
+  estado(IA_MENSAJES[tipo] || 'Algo fallo al leer la respuesta. Vuelve a intentarlo.', true);
+  if(!IA_MENSAJES[tipo]) console.error('IA', e);
+  if(/^(clave|sin-clave|region-nube)$/.test(tipo)){ iaPendiente = repetir; iaPanel(true); }
+}
+
+/* Panel de conexion */
+function iaMsg(msg, err){ estadoEn('iaMsg', msg, err); }
+function iaPanel(abrir){
+  document.getElementById('iaPanel').style.display = abrir ? '' : 'none';
+  iaPintar();
+  if(abrir) document.getElementById('iaCaja').scrollIntoView({ block:'center', behavior:'smooth' });
+}
+function iaPintar(){
+  const caja = document.getElementById('iaCaja');
+  if(!caja) return;
+  const con = iaConectada(), abierto = document.getElementById('iaPanel').style.display !== 'none';
+  const mirando = !con && !cloudReady && syncing;
+  caja.classList.toggle('on', con && !abierto);
+  document.getElementById('iaTxt').textContent = iaNube ? 'IA conectada en todos tus dispositivos'
+    : con ? 'IA conectada solo en este dispositivo'
+    : mirando ? 'Comprobando si tu IA ya esta conectada...'
+    : 'Conecta la IA gratis de Google. Se hace una sola vez.';
+  const btn = document.getElementById('iaBtn');
+  btn.style.display = mirando ? 'none' : '';
+  btn.textContent = abierto ? 'Cerrar' : (con ? 'Cambiar' : 'Conectar');
+  document.getElementById('iaQuitarBtn').style.display = con ? '' : 'none';
+  document.getElementById('iaNota').style.display = cloudReady && iaNube === null ? '' : 'none';
+}
+// Manda la clave a la nube (vacia = quitarla). La nube la comprueba con Google antes de guardarla.
+async function iaSubir(clave){
+  let r = null;
+  try{
+    const res = await fetch(CLOUD_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ token: CLOUD_TOKEN, iaClave: clave }) });
+    r = await res.json();
+  }catch(e){}
+  if(!r || typeof r.ia !== 'boolean') return { ok:false };   // sin red, o Code.gs viejo
+  iaNube = r.ia;
+  try{
+    localStorage.setItem('ia-nube', iaNube ? '1' : '0');
+    if(clave && r.ok) localStorage.setItem('ia-subida', '1');
+  }catch(e){}
+  return r;
+}
+// En cada sincronizacion la nube dice si tiene clave. Si no la tiene y este dispositivo si, se la
+// pasa sola, una vez: si luego la quitas desde otro dispositivo, este no la vuelve a subir.
+async function iaAlSincronizar(tiene){
+  iaNube = typeof tiene === 'boolean' ? tiene : null;
+  let subida = null;
+  try{ localStorage.setItem('ia-nube', iaNube ? '1' : '0'); subida = localStorage.getItem('ia-subida'); }catch(e){}
+  if(iaNube !== null && iaClaveLocal() && (subida === 'pendiente' || (!iaNube && subida !== '1'))) await iaSubir(iaClaveLocal());
+  iaPintar();
+}
+async function iaConectar(){
+  const inp = document.getElementById('iaClave'), btn = document.getElementById('iaConectarBtn');
+  const clave = inp.value.replace(/\s+/g, '');
+  if(!/^[\w.\-]{20,}$/.test(clave)){ iaMsg('Eso no es una clave completa. En AI Studio usa el boton de copiar, no la selecciones a mano.', true); return; }
+  const mio = ++iaIntento;
+  btn.disabled = true;
+  iaMsg('Comprobando la clave con Google...');
+  // Una clave recien creada tarda hasta un minuto en activarse, y mientras Google la da por mala
+  const esperas = clave.indexOf('AQ.') === 0 ? [5, 10, 15, 15, 15, 15] : [];
+  let tipo;
+  for(;;){
+    tipo = iaTipo(await iaPedir('directa', 'models', null, clave));
+    if(mio !== iaIntento) return;
+    if(tipo !== 'clave' || !esperas.length) break;
+    iaMsg('Google aun no la reconoce. Si la acabas de crear es normal: tarda hasta 1 minuto en activarse. Sigo probando, no cierres la app...');
+    await espera(esperas.shift()*1000);
+    if(mio !== iaIntento) return;
+  }
+  if(tipo !== 'ok' && tipo !== 'cupo'){
+    btn.disabled = false;
+    iaMsg(tipo === 'clave' ? 'Google no reconoce esa clave. Copiala otra vez completa, o crea otra en AI Studio.' : IA_MENSAJES[tipo], true);
+    return;
+  }
+  iaGuardarLocal(clave);
+  Object.keys(iaPausas).forEach(m=>{ delete iaPausas[m]; });
+  let aviso = '';
+  if(iaNube !== null){
+    iaMsg('Clave correcta. Guardandola en tu nube...');
+    const r = await iaSubir(clave);
+    if(!r.ok) aviso = r.motivo === 'permiso' ? IA_MENSAJES.permiso : 'La clave ya funciona aqui; tu nube no contesto y la guardara sola la proxima vez que abras la app.';
+  }
+  btn.disabled = false;
+  inp.value = '';
+  iaMsg(aviso, true);
+  iaPanel(!!aviso);
+  const seguir = iaPendiente; iaPendiente = null;
+  if(seguir) seguir();
+}
+document.getElementById('iaBtn').addEventListener('click', ()=>{
+  iaIntento++; document.getElementById('iaConectarBtn').disabled = false;   // cerrar cancela una espera a medias
+  iaMsg('');
+  iaPanel(document.getElementById('iaPanel').style.display === 'none');
+});
+document.getElementById('iaConectarBtn').addEventListener('click', iaConectar);
+document.getElementById('iaClave').addEventListener('keydown', ev=>{ if(ev.key === 'Enter'){ ev.preventDefault(); iaConectar(); } });
+document.getElementById('iaQuitarBtn').addEventListener('click', async ()=>{
+  if(!confirm('Quitar la clave de la IA' + (iaNube ? ' de tu nube y de este dispositivo' : ' de este dispositivo') + '? Tus comidas y tu progreso no se tocan.')) return;
+  iaGuardarLocal('');
+  if(iaNube && !(await iaSubir('')).ok){ iaMsg('No se pudo quitar de la nube: revisa tu conexion y vuelve a intentarlo.', true); iaPintar(); return; }
+  iaMsg('');
+  iaPanel(false);
+});
+
+/* ---------- Lo que la IA debe devolver ---------- */
+const IA_REGLAS = 'Eres nutricionista en Peru y ayudas a llevar un diario de comidas. Reglas: '
+  + 'da los valores del TOTAL de lo que se comio, no por 100 g. '
+  + 'gramos es el peso comestible ya servido (en bebidas, los ml) y nunca es 0. '
+  + 'Si hay cantidades, respetalas; si no, asume una porcion normal de adulto. En porcion describe la cantidad en pocas palabras, por ejemplo 1 plato o 2 unidades. '
+  + 'Cuenta tambien el aceite de cocinar, el aderezo y las salsas. '
+  + 'kcal debe cuadrar con los macros: 4 por g de proteina y de carbohidrato, 9 por g de grasa, 7 por g de alcohol. '
+  + 'Si dudas, da el valor intermedio, sin inflar ni recortar. Nombres cortos y en espanol, como se dicen en Peru. ';
+const IA_ALIMENTO = { type:'OBJECT',
+  properties:{ nombre:{type:'STRING'}, momento:{type:'STRING'}, porcion:{type:'STRING'}, gramos:{type:'NUMBER'},
+    proteina_g:{type:'NUMBER'}, carbohidratos_g:{type:'NUMBER'}, grasas_g:{type:'NUMBER'}, kcal:{type:'NUMBER'} },
+  required:['nombre','porcion','gramos','proteina_g','carbohidratos_g','grasas_g','kcal'],
+  // Primero los gramos y al final las kcal: asi la IA las calcula con lo que ya escribio
+  propertyOrdering:['nombre','momento','porcion','gramos','proteina_g','carbohidratos_g','grasas_g','kcal'] };
+const IA_LISTA = { type:'OBJECT', properties:{ alimentos:{ type:'ARRAY', items: IA_ALIMENTO } }, required:['alimentos'] };
+
+// Un alimento de la IA. base es lo que dijo ella; al cambiar gramos se recalcula desde ahi
+function alimentoIA(a){
+  const base = { gramos: Math.max(0, num(a.gramos)), kcal: num(a.kcal), p: num(a.proteina_g), c: num(a.carbohidratos_g), g: num(a.grasas_g) };
+  return { nombre: String(a.nombre || 'Comida').trim(), porcion: String(a.porcion || '').trim(), momento: String(a.momento || '').toLowerCase().trim(), gramos: base.gramos, base: base };
+}
+function macrosDe(it){
+  const k = it.base.gramos > 0 ? it.gramos/it.base.gramos : 1, r = v=>Math.round(v*k*10)/10;
+  return { kcal: r(it.base.kcal), p: r(it.base.p), c: r(it.base.c), g: r(it.base.g) };
+}
+// Si tocaste los gramos, la porcion que dijo la IA ("1 plato") ya no vale
+function nombreDe(it){
+  const cant = it.porcion && it.gramos === it.base.gramos ? it.porcion : (it.gramos ? Math.round(it.gramos) + ' g' : '');
+  return it.nombre + (cant ? ' (' + cant + ')' : '');
+}
+function estadoEn(id, msg, err){
+  const el = document.getElementById(id);
   el.style.display = msg ? '' : 'none';
   el.textContent = msg || '';
   el.classList.toggle('error', !!err);
 }
+
+// Lista de lo detectado antes de guardarlo, igual en "Mi dia" y en "Foto"
+function listaIA(pref){
+  const q = s=>document.getElementById(pref + s);
+  const lista = { items:[] };
+  const pintarTotal = ()=>{
+    const t = totalsOf(lista.items.map(macrosDe));
+    const queda = Math.round(GOALS.kcal - totalsOf(app.nutrition.foods).kcal - t.kcal);
+    q('Total').innerHTML = 'Total: <b>' + Math.round(t.kcal) + ' kcal</b> y ' + Math.round(t.p) + ' g de proteina. '
+      + (queda >= 0 ? 'Al agregarlo te quedan ' + queda + ' kcal hoy.' : 'Al agregarlo te pasas por ' + (-queda) + ' kcal hoy.');
+  };
+  const macros = m=>'P ' + Math.round(m.p) + ' &middot; C ' + Math.round(m.c) + ' &middot; G ' + Math.round(m.g);
+  lista.pintar = ()=>{
+    q('Resultado').style.display = lista.items.length ? '' : 'none';
+    let momento = '';
+    q('Items').innerHTML = lista.items.map((it,i)=>{
+      const m = macrosDe(it), cab = it.momento && it.momento !== momento ? '<div class="muscletab">' + escHtml(it.momento) + '</div>' : '';
+      if(it.momento) momento = it.momento;
+      return cab + '<div class="iaitem">'
+        + '<div class="iafila"><div class="foodname">' + escHtml(it.nombre) + (it.porcion ? ' <small>' + escHtml(it.porcion) + '</small>' : '') + '</div>'
+        + '<button class="delfood" data-i="' + i + '" aria-label="Quitar">&times;</button></div>'
+        + '<div class="iafila">' + (it.base.gramos ? '<input class="kginput" type="text" inputmode="decimal" data-i="' + i + '" value="' + Math.round(it.gramos) + '" aria-label="Gramos"><span class="iag">g</span>' : '')
+        + '<div class="foodmacros">' + macros(m) + '</div><div class="foodkcal">' + Math.round(m.kcal) + ' kcal</div></div></div>';
+    }).join('');
+    q('Items').querySelectorAll('.delfood').forEach(btn=>btn.addEventListener('click', ()=>{ lista.items.splice(+btn.dataset.i, 1); lista.pintar(); }));
+    // Al escribir solo cambian los numeros de esa fila: repintar la lista cerraria el teclado
+    q('Items').querySelectorAll('.kginput').forEach(inp=>inp.addEventListener('input', ()=>{
+      const it = lista.items[+inp.dataset.i], fila = inp.parentNode;
+      it.gramos = Math.max(0, num(inp.value));
+      const m = macrosDe(it);
+      fila.querySelector('.foodmacros').innerHTML = macros(m);
+      fila.querySelector('.foodkcal').textContent = Math.round(m.kcal) + ' kcal';
+      pintarTotal();
+    }));
+    pintarTotal();
+  };
+  lista.poner = alimentos=>{ lista.items = (alimentos || []).map(alimentoIA); lista.pintar(); };
+  // Entrega lo detectado en el formato del diario y se vacia
+  lista.sacar = ()=>{
+    const f = lista.items.filter(it=>it.gramos > 0 || !it.base.gramos).map(it=>Object.assign({ n: nombreDe(it) }, macrosDe(it)));
+    lista.poner([]);
+    return f;
+  };
+  return lista;
+}
+
+/* ---------- Escribir: un alimento por su nombre ---------- */
+let fIA = null;   // lo ultimo que estimo la IA: cambiar los gramos recalcula los cuatro campos
+function fBuscarEstado(msg, err){ estadoEn('fBuscarEstado', msg, err); }
+function fPintarIA(){
+  document.getElementById('fGramosFila').style.display = fIA && fIA.base.gramos ? '' : 'none';
+  if(!fIA) return;
+  const m = macrosDe(fIA);
+  document.getElementById('fKcal').value = Math.round(m.kcal);
+  document.getElementById('fP').value    = Math.round(m.p);
+  document.getElementById('fC').value    = Math.round(m.c);
+  document.getElementById('fG').value    = Math.round(m.g);
+  document.getElementById('fName').value = nombreDe(fIA);
+}
 async function ejecutarBusquedaAlimento(){
-  const inp = document.getElementById('fName');
+  const inp = document.getElementById('fName'), btn = document.getElementById('fBuscarBtn');
   const texto = (inp.value || '').trim();
   if(!texto){ fBuscarEstado('Escribe primero que comiste.', true); return; }
-  const btn = document.getElementById('fBuscarBtn');
   btn.disabled = true;
   fBuscarEstado('Buscando "' + texto + '"...');
   try{
-    const a = await buscarAlimentoIA(texto);
-    document.getElementById('fKcal').value = Math.round(num(a.kcal));
-    document.getElementById('fP').value    = Math.round(num(a.proteina_g));
-    document.getElementById('fC').value    = Math.round(num(a.carbohidratos_g));
-    document.getElementById('fG').value    = Math.round(num(a.grasas_g));
-    if(a.nombre) inp.value = a.nombre + (a.porcion ? ' (' + a.porcion + ')' : '');
-    fBuscarEstado('Estimado por IA' + (a.porcion ? ' para ' + a.porcion : '') + '. Revisa los numeros y pulsa "Agregar al dia".');
-  }catch(e){
-    if(e.message==='sin-key') fBuscarEstado('Necesitas una API key gratuita de aistudio.google.com/apikey.', true);
-    else if(e.message==='key-invalida') fBuscarEstado('API key invalida. Vuelve a intentar para ingresarla de nuevo.', true);
-    else fBuscarEstado('No se pudo buscar. Revisa tu conexion e intenta de nuevo.', true);
-  }finally{ btn.disabled = false; }
+    fIA = alimentoIA(await iaPreguntar([{ text: IA_REGLAS + 'Estima lo que describe el usuario como UNA sola entrada, sumandolo todo. Texto: ' + texto }], IA_ALIMENTO, fBuscarEstado));
+    document.getElementById('fGramos').value = Math.round(fIA.gramos);
+    fPintarIA();
+    fBuscarEstado('Estimado por la IA. Ajusta lo que no cuadre y pulsa "Agregar al dia".');
+  }catch(e){ iaFallo(e, fBuscarEstado, ejecutarBusquedaAlimento); }
+  finally{ btn.disabled = false; }
 }
-document.getElementById('fBuscarBtn') && document.getElementById('fBuscarBtn').addEventListener('click', ejecutarBusquedaAlimento);
-document.getElementById('fName') && document.getElementById('fName').addEventListener('keydown', (ev)=>{
+document.getElementById('fBuscarBtn').addEventListener('click', ejecutarBusquedaAlimento);
+document.getElementById('fName').addEventListener('keydown', (ev)=>{
   if(ev.key === 'Enter'){ ev.preventDefault(); ejecutarBusquedaAlimento(); }
 });
+// Otro nombre es otro alimento: los gramos de antes ya no valen
+document.getElementById('fName').addEventListener('input', ()=>{ fIA = null; fPintarIA(); });
+document.getElementById('fGramos').addEventListener('input', ()=>{
+  if(!fIA) return;
+  fIA.gramos = Math.max(0, num(document.getElementById('fGramos').value));
+  fPintarIA();
+});
+// Si corriges un macro a mano, esa correccion es la nueva base para los gramos
+['fKcal','fP','fC','fG'].forEach(id=>document.getElementById(id).addEventListener('input', ()=>{
+  if(fIA && fIA.gramos) fIA.base = { gramos: fIA.gramos, kcal: num2('fKcal'), p: num2('fP'), c: num2('fC'), g: num2('fG') };
+}));
 
-/* ---------- Contar el dia entero en una frase ---------- */
-let diaDetectados = [];
-async function analizarDiaIA(texto){
-  const key = getGeminiKey();
-  if(!key) throw new Error('sin-key');
-  const body = {
-    contents:[{ parts:[{ text:
-      'Eres nutricionista. El usuario describe en una frase TODO lo que comio hoy, '
-      + 'normalmente por comidas (desayuno, almuerzo, cena, snacks). Separa cada alimento '
-      + 'en una entrada independiente con su estimacion nutricional. Si menciona cantidades '
-      + '("3 huevos", "200 g de arroz") respetalas; si no, asume una porcion normal de adulto. '
-      + 'Usa referencias de cocina peruana y latinoamericana cuando corresponda. Se conservador. '
-      + 'En el campo momento pon desayuno, almuerzo, cena o snack segun corresponda. '
-      + 'Texto del usuario: ' + texto }] }],
-    generationConfig:{
-      response_mime_type:'application/json',
-      response_schema:{ type:'OBJECT', properties:{ alimentos:{ type:'ARRAY', items:{ type:'OBJECT', properties:{
-        nombre:{type:'STRING'}, momento:{type:'STRING'}, porcion:{type:'STRING'}, kcal:{type:'NUMBER'},
-        proteina_g:{type:'NUMBER'}, carbohidratos_g:{type:'NUMBER'}, grasas_g:{type:'NUMBER'}
-      }, required:['nombre','kcal','proteina_g','carbohidratos_g','grasas_g'] } } }, required:['alimentos'] }
-    }
-  };
-  const res = await fetch('https:/'+'/generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key), {
-    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
-  if(!res.ok){
-    if(res.status===400 || res.status===401 || res.status===403){ try{ localStorage.removeItem('gemini-key'); }catch(e){} throw new Error('key-invalida'); }
-    throw new Error('api-'+res.status);
-  }
-  const data = await res.json();
-  const txt = data.candidates && data.candidates[0] && data.candidates[0].content.parts[0].text;
-  if(!txt) throw new Error('sin-respuesta');
-  return JSON.parse(txt).alimentos || [];
-}
-function diaEstado(msg, err){
-  const el = document.getElementById('diaEstado');
-  if(!el) return;
-  el.style.display = msg ? '' : 'none';
-  el.textContent = msg || '';
-  el.classList.toggle('error', !!err);
-}
-function diaRender(){
-  const wrap = document.getElementById('diaResultado');
-  if(!wrap) return;
-  if(!diaDetectados.length){ wrap.style.display = 'none'; return; }
-  wrap.style.display = '';
-  let momentoPrevio = '';
-  document.getElementById('diaItems').innerHTML = diaDetectados.map((a,i)=>{
-    let cabecera = '';
-    const m = (a.momento||'').toLowerCase();
-    if(m && m !== momentoPrevio){ momentoPrevio = m; cabecera = '<div class="muscletab" style="margin:12px 0 2px;">'+m+'</div>'; }
-    return cabecera + '<div class="fotoitem">'
-      + '<div><div class="foodname">'+a.nombre+(a.porcion?' <small style="color:var(--text-dim);">'+a.porcion+'</small>':'')+'</div>'
-      + '<div class="foodmacros">P '+Math.round(num(a.proteina_g))+' &middot; C '+Math.round(num(a.carbohidratos_g))+' &middot; G '+Math.round(num(a.grasas_g))+'</div></div>'
-      + '<div class="foodkcal">'+Math.round(num(a.kcal))+' kcal</div>'
-      + '<button class="delfood" data-di="'+i+'">&times;</button></div>';
-  }).join('');
-  wrap.querySelectorAll('.delfood').forEach(btn=>{
-    btn.addEventListener('click', ()=>{ diaDetectados.splice(parseInt(btn.dataset.di),1); diaRender(); });
-  });
-}
-document.getElementById('diaBtn') && document.getElementById('diaBtn').addEventListener('click', async ()=>{
+/* ---------- Mi dia: contar todo en una frase ---------- */
+const diaLista = listaIA('dia');
+function diaEstado(msg, err){ estadoEn('diaEstado', msg, err); }
+async function diaAnalizar(){
+  const btn = document.getElementById('diaBtn');
   const texto = (document.getElementById('diaTexto').value||'').trim();
   if(!texto){ diaEstado('Cuentame primero que comiste hoy.', true); return; }
-  const btn = document.getElementById('diaBtn');
   btn.disabled = true;
-  diaDetectados = []; diaRender();
+  diaLista.poner([]);
+  diaEstado('Analizando tu dia...');
   try{
-    diaEstado('Analizando tu dia...');
-    diaDetectados = await analizarDiaIA(texto);
-    if(!diaDetectados.length){ diaEstado('No identifique ningun alimento. Prueba a detallarlo un poco mas.', true); return; }
-    const tot = diaDetectados.reduce((s,a)=>({k:s.k+num(a.kcal), p:s.p+num(a.proteina_g)}), {k:0,p:0});
-    diaRender();
-    diaEstado(diaDetectados.length+' alimentos, ~'+Math.round(tot.k)+' kcal y '+Math.round(tot.p)+' g de proteina. Quita lo que no cuadre y agrega.');
-  }catch(e){
-    if(e.message==='sin-key') diaEstado('Necesitas una API key gratuita de aistudio.google.com/apikey.', true);
-    else if(e.message==='key-invalida') diaEstado('API key invalida. Vuelve a intentar para ingresarla de nuevo.', true);
-    else diaEstado('No se pudo analizar. Revisa tu conexion e intenta de nuevo.', true);
-  }finally{ btn.disabled = false; }
-});
-document.getElementById('diaAddBtn') && document.getElementById('diaAddBtn').addEventListener('click', async ()=>{
-  diaDetectados.forEach(a=>{
-    app.nutrition.foods.push({
-      n: a.nombre + (a.porcion ? ' ('+a.porcion+')' : ''),
-      kcal: num(a.kcal), p: num(a.proteina_g), c: num(a.carbohidratos_g), g: num(a.grasas_g)
-    });
-  });
-  const n = diaDetectados.length;
-  diaDetectados = []; diaRender();
+    const r = await iaPreguntar([{ text: IA_REGLAS + 'El usuario cuenta lo que comio hoy, normalmente por comidas. Pon cada alimento en su propia entrada '
+      + 'y en momento escribe desayuno, almuerzo, cena o snack. Texto: ' + texto }], IA_LISTA, diaEstado);
+    diaLista.poner(r.alimentos);
+    if(!diaLista.items.length) diaEstado('No identifique ningun alimento. Prueba a detallarlo un poco mas.', true);
+    else diaEstado('Revisa los gramos: al cambiarlos se recalcula todo.');
+  }catch(e){ iaFallo(e, diaEstado, diaAnalizar); }
+  finally{ btn.disabled = false; }
+}
+document.getElementById('diaBtn').addEventListener('click', diaAnalizar);
+document.getElementById('diaAddBtn').addEventListener('click', async ()=>{
+  const f = diaLista.sacar();
+  app.nutrition.foods.push(...f);
   document.getElementById('diaTexto').value = '';
-  diaEstado(n + ' alimentos agregados a tu dia.');
+  diaEstado(f.length + (f.length === 1 ? ' alimento agregado' : ' alimentos agregados') + ' a tu dia.');
   await saveApp();
   renderNutri();
 });
-document.getElementById('diaCancelBtn') && document.getElementById('diaCancelBtn').addEventListener('click', ()=>{
-  diaDetectados = []; diaRender(); diaEstado('');
-});
+document.getElementById('diaCancelBtn').addEventListener('click', ()=>{ diaLista.poner([]); diaEstado(''); });
 
 // Escribir, Mi dia, Foto o Codigo: una sola tarjeta, se ve solo la forma elegida
 function elegirModo(modo){
@@ -2550,136 +2942,97 @@ document.querySelectorAll('#addModos button').forEach(b=>b.addEventListener('cli
 })();
 
 function num2(id){ return num(document.getElementById(id).value); }
+function agregarFrecuente(f){
+  const fav = app.nutrition.favorites;
+  if(!fav.some(x=>x.n === f.n)) fav.push(f);
+}
 document.getElementById('addFoodBtn') && document.getElementById('addFoodBtn').addEventListener('click', async ()=>{
   const n = document.getElementById('fName').value.trim();
   const food = { n: n || 'Comida', kcal: num2('fKcal'), p: num2('fP'), c: num2('fC'), g: num2('fG') };
   if(!n && !food.kcal) return;
   app.nutrition.foods.push(food);
   if(document.getElementById('fFav').checked && n){
-    if(!app.nutrition.favorites.some(f=>f.n===n)) app.nutrition.favorites.push({...food});
+    agregarFrecuente({...food});
   }
   await saveApp();
+  fIA = null; fPintarIA();
   ['fName','fKcal','fP','fC','fG'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('fFav').checked = false;
   fBuscarEstado('');
   renderNutri();
 });
 
-function getGeminiKey(){
-  if(GEMINI_KEY) return GEMINI_KEY;
-  let k = '';
-  try{ k = localStorage.getItem('gemini-key') || ''; }catch(e){}
-  if(!k){
-    k = (prompt('Pega tu API key gratuita de Google AI Studio (aistudio.google.com/apikey):')||'').trim();
-    if(k){ try{ localStorage.setItem('gemini-key', k); }catch(e){} }
-  }
-  return k;
-}
+/* ---------- Foto de un plato o de una etiqueta ---------- */
 function fotoRedimensionar(file, maxLado, calidad){
   return new Promise((resolve, reject)=>{
     const img = new Image();
     img.onload = ()=>{
-      const max = maxLado || 896;
-      const escala = Math.min(1, max/Math.max(img.width, img.height));
+      const escala = Math.min(1, maxLado/Math.max(img.width, img.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(img.width*escala);
       canvas.height = Math.round(img.height*escala);
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(img.src);
-      resolve(canvas.toDataURL('image/jpeg', calidad || 0.8).split(',')[1]);
+      resolve(canvas.toDataURL('image/jpeg', calidad).split(',')[1]);
     };
     img.onerror = ()=>{ URL.revokeObjectURL(img.src); reject(new Error('imagen')); };
     img.src = URL.createObjectURL(file);
   });
 }
-async function fotoAnalizar(base64){
-  const key = getGeminiKey();
-  if(!key) throw new Error('sin-key');
-  const body = {
-    contents: [{ parts: [
-      { text: 'Analiza esta foto. Puede ser un plato de comida, un producto comercial empaquetado (proteina en polvo, barra, yogurt, lacteo, snack) o una etiqueta de informacion nutricional. Identifica cada alimento o producto visible; si hay una etiqueta nutricional, usa esos valores; si no, estima la porcion en gramos y sus valores nutricionales de forma conservadora. Si no hay comida ni producto, devuelve la lista vacia.' },
-      { inline_data: { mime_type: 'image/jpeg', data: base64 } }
-    ]}],
-    generationConfig: {
-      response_mime_type: 'application/json',
-      response_schema: { type:'OBJECT', properties: { alimentos: { type:'ARRAY', items: { type:'OBJECT', properties: {
-        nombre:{type:'STRING'}, gramos:{type:'NUMBER'}, kcal:{type:'NUMBER'},
-        proteina_g:{type:'NUMBER'}, carbohidratos_g:{type:'NUMBER'}, grasas_g:{type:'NUMBER'}
-      }, required:['nombre','kcal','proteina_g','carbohidratos_g','grasas_g'] } } }, required:['alimentos'] }
-    }
-  };
-  const res = await fetch('https:/'+'/generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key), {
-    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
-  });
-  if(!res.ok){
-    if(res.status===400 || res.status===401 || res.status===403){ try{ localStorage.removeItem('gemini-key'); }catch(e){} throw new Error('key-invalida'); }
-    throw new Error('api-'+res.status);
-  }
-  const data = await res.json();
-  const txt = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts[0].text;
-  if(!txt) throw new Error('sin-respuesta');
-  return JSON.parse(txt).alimentos || [];
+const fotoLista = listaIA('foto');
+let fotoB64 = '';   // la ultima foto: se puede repetir el analisis sin volver a hacerla
+function fotoEstado(msg, err){ estadoEn('fotoEstado', msg, err); }
+function fotoPoner(b64){
+  fotoB64 = b64;
+  const mini = document.getElementById('fotoMini');
+  mini.style.display = b64 ? '' : 'none';
+  mini.src = b64 ? 'data:image/jpeg;base64,' + b64 : '';
+  document.getElementById('fotoOtraBtn').style.display = 'none';
+  fotoLista.poner([]);
 }
-let fotoDetectados = [];
-function fotoEstado(msg, esError){
-  const el = document.getElementById('fotoStatus');
-  el.style.display = msg ? '' : 'none';
-  el.textContent = msg || '';
-  el.classList.toggle('error', !!esError);
+async function fotoAnalizar(aviso){
+  const btns = ['fotoBtn','fotoOtraBtn'].map(id=>document.getElementById(id));
+  const detalle = document.getElementById('fotoDetalle').value.trim();
+  fotoLista.poner([]);
+  btns.forEach(b=>{ b.disabled = true; });
+  fotoEstado((aviso ? aviso + ' ' : '') + 'Analizando la foto...');
+  try{
+    const r = await iaPreguntar([{ text: IA_REGLAS + 'Analiza la foto: puede ser un plato, un producto envasado o una etiqueta nutricional. '
+      + 'Pon cada alimento o producto visible en su propia entrada. Calcula el tamano con lo que haya de referencia: un plato llano mide unos 26 cm, y ayudan los cubiertos, la mano o el envase. '
+      + 'Si se lee una etiqueta nutricional, usa sus valores para una porcion (o para el envase entero si es individual) y dilo en porcion. '
+      + 'Si no hay comida ni producto, devuelve la lista vacia.' + (detalle ? ' El usuario aclara, y manda sobre lo que parezca en la foto: ' + detalle : '') },
+      { inlineData:{ mimeType:'image/jpeg', data: fotoB64 } }], IA_LISTA, fotoEstado);
+    fotoLista.poner(r.alimentos);
+    if(!fotoLista.items.length) fotoEstado('No veo comida en la foto. Escribe en el detalle que es y vuelve a analizarla, o haz otra con mas luz.', true);
+    else fotoEstado((aviso ? aviso + ' Lo estimo la IA; si no acierta, haz la foto a la etiqueta. ' : '') + 'Revisa los gramos: al cambiarlos se recalcula todo.');
+  }catch(e){ iaFallo(e, (m, err)=>fotoEstado((aviso ? aviso + ' ' : '') + m, err), ()=>fotoAnalizar(aviso)); }
+  finally{ btns.forEach(b=>{ b.disabled = false; b.style.display = ''; }); }
 }
-function fotoRender(){
-  const wrap = document.getElementById('fotoResult');
-  if(!fotoDetectados.length){ wrap.style.display = 'none'; return; }
-  wrap.style.display = '';
-  document.getElementById('fotoItems').innerHTML = fotoDetectados.map((a,i)=>`
-    <div class="fotoitem">
-      <div>
-        <div class="foodname">${a.nombre}${a.gramos?` <small style="color:var(--text-dim);">~${Math.round(a.gramos)} g</small>`:''}</div>
-        <div class="foodmacros">P ${Math.round(a.proteina_g)} &middot; C ${Math.round(a.carbohidratos_g)} &middot; G ${Math.round(a.grasas_g)}</div>
-      </div>
-      <div class="foodkcal">${Math.round(a.kcal)} kcal</div>
-      <button class="delfood" data-fi="${i}">x</button>
-    </div>`).join('');
-  wrap.querySelectorAll('.delfood').forEach(btn=>{
-    btn.addEventListener('click', ()=>{ fotoDetectados.splice(parseInt(btn.dataset.fi),1); fotoRender(); });
-  });
-}
-document.getElementById('fotoBtn') && document.getElementById('fotoBtn').addEventListener('click', ()=>{
-  document.getElementById('fotoInput').click();
-});
-document.getElementById('fotoInput') && document.getElementById('fotoInput').addEventListener('change', async (ev)=>{
+document.getElementById('fotoBtn').addEventListener('click', ()=>document.getElementById('fotoInput').click());
+document.getElementById('fotoOtraBtn').addEventListener('click', ()=>fotoAnalizar());
+document.getElementById('fotoInput').addEventListener('change', async (ev)=>{
   const file = ev.target.files && ev.target.files[0];
   ev.target.value = '';
   if(!file) return;
-  fotoDetectados = []; fotoRender();
-  try{
-    fotoEstado('Analizando foto...');
-    const base64 = await fotoRedimensionar(file);
-    fotoDetectados = await fotoAnalizar(base64);
-    if(!fotoDetectados.length){ fotoEstado('No se detecto comida en la foto.', true); return; }
-    const tot = fotoDetectados.reduce((s,a)=>s+num(a.kcal),0);
-    fotoEstado(`Detectado: ${fotoDetectados.length} alimento(s), ~${Math.round(tot)} kcal. Revisa y agrega.`);
-    fotoRender();
-  }catch(e){
-    if(e.message==='sin-key') fotoEstado('Necesitas una API key gratuita de aistudio.google.com/apikey.', true);
-    else if(e.message==='key-invalida') fotoEstado('API key invalida. Vuelve a intentar para ingresarla de nuevo.', true);
-    else fotoEstado('No se pudo analizar la foto. Revisa tu conexion e intenta de nuevo.', true);
-  }
+  fotoPoner('');
+  // 1280 px: con menos no se lee la letra pequena de una etiqueta
+  try{ fotoPoner(await fotoRedimensionar(file, 1280, 0.8)); }
+  catch(e){ fotoEstado('No pude abrir esa imagen. Prueba con otra foto.', true); return; }
+  fotoAnalizar();
 });
-document.getElementById('fotoAddBtn') && document.getElementById('fotoAddBtn').addEventListener('click', async ()=>{
-  fotoDetectados.forEach(a=>{
-    app.nutrition.foods.push({
-      n: a.nombre + (a.gramos ? ` (~${Math.round(a.gramos)} g)` : ''),
-      kcal: num(a.kcal), p: num(a.proteina_g), c: num(a.carbohidratos_g), g: num(a.grasas_g)
-    });
-  });
-  fotoDetectados = []; fotoRender(); fotoEstado('');
+document.getElementById('fotoAddBtn').addEventListener('click', async ()=>{
+  const f = fotoLista.sacar(), fav = document.getElementById('fotoFav');
+  app.nutrition.foods.push(...f);
+  // El plato entero queda como una sola comida frecuente
+  if(fav.checked && f.length) agregarFrecuente(Object.assign({ n: f.map(x=>x.n).join(' + ') }, totalsOf(f)));
+  fav.checked = false;
+  document.getElementById('fotoDetalle').value = '';
+  fotoPoner('');
+  fotoEstado('');
   await saveApp();
   renderNutri();
 });
-document.getElementById('fotoCancelBtn') && document.getElementById('fotoCancelBtn').addEventListener('click', ()=>{
-  fotoDetectados = []; fotoRender(); fotoEstado('');
-});
+document.getElementById('fotoCancelBtn').addEventListener('click', ()=>{ fotoPoner(''); fotoEstado(''); });
 
 /* ---------- Escaner de codigo de barras -> Open Food Facts ---------- */
 let barProduct=null, _zxingP=null;
@@ -2776,22 +3129,12 @@ async function decodeBarcode(file){
 // Ultimo recurso: que la IA lea los digitos impresos bajo las barras.
 // Salva fotos borrosas o lejanas donde ningun decodificador llega.
 async function leerCodigoConIA(base64){
-  const key=getGeminiKey();
-  if(!key) return null;
-  const body={ contents:[{ parts:[
-      { text:'En esta foto hay un codigo de barras de un producto. Devuelve UNICAMENTE los digitos impresos (EAN-13, EAN-8 o UPC), sin espacios ni guiones. Si no puedes leerlos con certeza, devuelve una cadena vacia.' },
-      { inline_data:{ mime_type:'image/jpeg', data: base64 } }
-    ]}],
-    generationConfig:{ response_mime_type:'application/json',
-      response_schema:{ type:'OBJECT', properties:{ codigo:{type:'STRING'} }, required:['codigo'] } } };
   try{
-    const res=await fetch('https:/'+'/generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key), {
-      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
-    if(!res.ok) return null;
-    const data=await res.json();
-    const txt=data.candidates && data.candidates[0] && data.candidates[0].content.parts[0].text;
-    if(!txt) return null;
-    const code=(JSON.parse(txt).codigo||'').replace(/\D/g,'');
+    const r=await iaPreguntar([
+      { text:'En esta foto hay un codigo de barras de un producto. Devuelve UNICAMENTE los digitos impresos (EAN-13, EAN-8 o UPC), sin espacios ni guiones. Si no puedes leerlos con certeza, devuelve una cadena vacia.' },
+      { inlineData:{ mimeType:'image/jpeg', data: base64 } }
+    ], { type:'OBJECT', properties:{ codigo:{type:'STRING'} }, required:['codigo'] });
+    const code=String(r.codigo||'').replace(/\D/g,'');
     return codigoValido(code) ? code : null;   // sin checksum valido, no se acepta
   }catch(e){ return null; }
 }
@@ -2828,7 +3171,7 @@ function renderBarPreview(){
   const g=num(document.getElementById('barGrams').value);
   const f=scaleBar(barProduct, g);
   document.getElementById('barItem').innerHTML=
-    '<div class="fotoitem"><div><div class="foodname">'+barProduct.name+'</div>'+
+    '<div class="fotoitem"><div><div class="foodname">'+escHtml(barProduct.name)+'</div>'+
     '<div class="foodmacros">P '+Math.round(f.p)+' &middot; C '+Math.round(f.c)+' &middot; G '+Math.round(f.g)+' &middot; por '+Math.round(g||0)+' g</div></div>'+
     '<div class="foodkcal">'+Math.round(f.kcal)+' kcal</div></div>';
 }
@@ -2843,32 +3186,20 @@ function barMostrarProducto(prod, aviso){
   renderBarPreview();
   barEstado(aviso);
 }
-// Cuando el producto no esta en la base: la IA lo estima desde la misma foto del envase
+// Cuando el producto no esta en la base: la misma foto pasa al modo Foto y la estima la IA
 async function barRespaldoIA(file, motivo){
-  try{
-    barEstado(motivo+' Analizando el envase con IA...');
-    const b64=await fotoRedimensionar(file);
-    const detectados=await fotoAnalizar(b64);
-    if(!detectados.length){
-      barEstado(motivo+' La IA tampoco pudo estimarlo: agregalo a mano abajo (mira la etiqueta).', true);
-      return;
-    }
-    elegirModo('foto');
-    fotoDetectados=detectados;
-    fotoRender();
-    fotoEstado('Estimado por IA desde la foto del producto: revisa los valores y pulsa "Agregar al dia".');
-    document.getElementById('fotoResult').scrollIntoView({block:'center', behavior:'smooth'});
-    barEstado(motivo+' Lo estimo la IA: revisa el resultado mas abajo.');
-  }catch(e){
-    barEstado(motivo+' Agregalo a mano abajo (mira la etiqueta del producto).', true);
-  }
+  fotoPoner(await fotoRedimensionar(file, 1280, 0.8));
+  barEstado('');
+  document.getElementById('fotoDetalle').value='';
+  elegirModo('foto');
+  await fotoAnalizar(motivo);
 }
 async function barProcesar(file){
   barProduct=null; document.getElementById('barResult').style.display='none';
   try{
     barEstado('Leyendo codigo de barras...');
     let code=await decodeBarcode(file);
-    if(!code){
+    if(!code && iaConectada()){
       // Respaldo: que la IA lea los digitos impresos (fotos borrosas o de lejos).
       // Va a mas resolucion que el analisis de platos: los digitos son finos.
       barEstado('Codigo dificil de leer, probando con la IA...');
@@ -2905,7 +3236,7 @@ document.getElementById('barManualBtn') && document.getElementById('barManualBtn
     barEstado('Buscando el codigo '+code+'...');
     const prod=await lookupOFF(code);
     if(!prod || (!prod.per100.kcal && !prod.per100.p)){
-      barEstado('El codigo '+code+' no esta en la base mundial. Usa "Analizar foto de comida" con la etiqueta, o agregalo a mano abajo.', true);
+      barEstado('El codigo '+code+' no esta en la base mundial. Pasa a "Foto" y haz una de la etiqueta, o escribelo a mano en "Escribir".', true);
       return;
     }
     document.getElementById('barManualCode').value='';
@@ -2922,7 +3253,7 @@ document.getElementById('barAddBtn') && document.getElementById('barAddBtn').add
   const f=scaleBar(barProduct, g);
   app.nutrition.foods.push(f);
   if(document.getElementById('barFav').checked){
-    if(!app.nutrition.favorites.some(x=>x.n===f.n)) app.nutrition.favorites.push({...f});
+    agregarFrecuente({...f});
   }
   barProduct=null;
   document.getElementById('barResult').style.display='none';
@@ -2937,14 +3268,8 @@ document.getElementById('barCancelBtn') && document.getElementById('barCancelBtn
 
 document.getElementById('resetDayBtn') && document.getElementById('resetDayBtn').addEventListener('click', async ()=>{
   if(!confirm('Cierra el dia: las comidas de hoy pasan al historial y empiezas de cero. Continuar?')) return;
-  const nu = app.nutrition;
-  const tot = totalsOf(nu.foods);
-  if(nu.foods.length){
-    nu.history = nu.history.filter(h=>h.date!==nu.date);
-    nu.history.push({ date: nu.date, kcal: tot.kcal, p: tot.p, c: tot.c, g: tot.g });
-    nu.history = nu.history.slice(-14);
-  }
-  nu.foods = []; nu.water = 0;
+  comidasAlHistorial(app.nutrition);
+  app.nutrition.foods = []; app.nutrition.water = 0;
   await saveApp();
   renderNutri();
 });
@@ -3168,6 +3493,14 @@ const MUSCULO_META = 2.0;
 function diasEntre(a, b){
   return Math.round((new Date(b+'T00:00:00') - new Date(a+'T00:00:00')) / 86400000);
 }
+// Hasta donde miran las proyecciones: el proximo control o, si su fecha ya paso, dentro de 4
+// semanas. Apuntar a una fecha pasada daba "faltan 0 dias" y "0% de la meta".
+function horizonte(){
+  const dias = diasEntre(todayStr(), NEXT_CONTROL);
+  if(dias > 0) return { dias: dias, fecha: NEXT_CONTROL, vencido: false };
+  const f = new Date(); f.setDate(f.getDate() + 28);
+  return { dias: 28, fecha: isoDe(f), vencido: true };
+}
 // Zona de deficit para recomposicion: por debajo no avanzas, por encima
 // el cuerpo tira de musculo ademas de grasa.
 const DEFICIT_MIN = 300, DEFICIT_MAX = 600, DEFICIT_PELIGRO = 850;
@@ -3234,7 +3567,7 @@ function calcularObjetivo(){
   } else if(log.length === 1){ pesoActual = log[0]; pesoInicial = log[0]; }
 
   // 5) Proyecciones
-  const faltanDias = Math.max(0, diasEntre(hoy, NEXT_CONTROL));
+  const meta = horizonte(), faltanDias = meta.dias;
   const grasaSemana = deficitMedio !== null ? (deficitMedio*7)/KCAL_KG_GRASA : null;
   const grasaAlControl = deficitMedio !== null ? (deficitMedio*faltanDias)/KCAL_KG_GRASA : null;
   const diasParaMeta = (deficitMedio !== null && deficitMedio > 0)
@@ -3255,7 +3588,7 @@ function calcularObjetivo(){
   const protKg = (protMedia !== null && pesoActual) ? protMedia / pesoActual.kg : null;
 
   return { nDias, deficitMedio, protMedia, protKg, kcalMedia, suenoMedio, sesiones, seriesHechas, seriesTotal,
-           ritmoSemana, pesoActual, pesoInicial, faltanDias, grasaSemana, grasaAlControl, diasParaMeta, fechaMeta,
+           ritmoSemana, pesoActual, pesoInicial, faltanDias, vencido: meta.vencido, hasta: prettyDateY(meta.fecha), grasaSemana, grasaAlControl, diasParaMeta, fechaMeta,
            tFc, tVfc, tSueno, grupos,
            medidos: ultimos.filter(d=>d.medido).length };
 }
@@ -3264,7 +3597,7 @@ function renderMate(){
   const cont = document.getElementById('mateBody');
   if(!cont) return;
   const m = calcularObjetivo();
-  document.getElementById('mateDias').textContent = 'faltan ' + m.faltanDias + ' dias';
+  document.getElementById('mateDias').textContent = m.vencido ? 'control pendiente' : 'faltan ' + m.faltanDias + ' dias';
 
   if(!m.nDias){
     const hoyHayComida = totalsOf(app.nutrition.foods).kcal > 0;
@@ -3275,7 +3608,7 @@ function renderMate(){
             + 'Manana ya podre decirte tu deficit real.'
           : 'Aun no puedo calcular nada: <b>registra lo que comes</b> en la pestana Nutricion. ')
       + ' Con las calorias de cada dia (y las que quema tu Watch) te dire si tu deficit esta bien calibrado, '
-      + 'como va tu recuperacion muscular y como llegas al control del ' + prettyDateY(NEXT_CONTROL) + '.</div>';
+      + 'como va tu recuperacion muscular y cuanta grasa puedes perder hasta el ' + m.hasta + '.</div>';
     return;
   }
 
@@ -3380,11 +3713,11 @@ function renderMate(){
   if(m.grasaSemana !== null && m.grasaSemana > 0){
     h += '<div class="matesec">Lo que dicen los numeros</div>';
     h += '<div class="matebig">A este ritmo pierdes <b>'+m.grasaSemana.toFixed(2)+' kg de grasa por semana</b>.<br>'
-      + 'De aqui al control del '+prettyDateY(NEXT_CONTROL)+' ('+m.faltanDias+' dias): <b>'+m.grasaAlControl.toFixed(1)+' kg</b> de grasa.</div>';
+      + 'De aqui al '+(m.vencido ? '' : 'control del ')+m.hasta+' ('+m.faltanDias+' dias): <b>'+m.grasaAlControl.toFixed(1)+' kg</b> de grasa.</div>';
 
     const pct = Math.round(m.grasaAlControl/GRASA_META*100);
     h += '<div class="mateveredicto">La meta del control son <b>-'+GRASA_META+' kg de grasa</b>. A tu ritmo actual llegarias al <b>'+pct+'%</b> '
-      + 'de esa cifra para el '+prettyDateY(NEXT_CONTROL)
+      + 'de esa cifra para el '+m.hasta
       + (m.fechaMeta ? ', y completarias los -'+GRASA_META+' kg alrededor del <b>'+prettyDateY(m.fechaMeta)+'</b>.' : '.')
       + '</div>';
 
@@ -3406,7 +3739,7 @@ function renderMate(){
       h += '<div class="mateveredicto">Que eso no te desanime: <b>-'+GRASA_META+' kg de grasa en '+m.faltanDias+' dias no es realista</b> '
         + 'para nadie &mdash; exigiria un deficit de unas '+necesario+' kcal diarias, y con eso perderias musculo, '
         + 'que es justo lo contrario de lo que buscas. La meta completa es de varios meses, no de un control. '
-        + 'Lo que si debes ver el '+prettyDateY(NEXT_CONTROL)+' es lo mismo que de julio a septiembre (-1.1 kg de grasa, +1.0 kg de musculo): '
+        + 'Lo que si debes ver en tu proximo control es lo mismo que de julio a septiembre (-1.1 kg de grasa, +1.0 kg de musculo): '
         + 'la <b>direccion correcta</b>, idealmente mas rapido.</div>';
     }
   }
@@ -3429,7 +3762,7 @@ function renderMate(){
   if(falta.length){
     h += '<div class="matesec">Lo que te esta frenando</div><ul class="matefalta">'+falta.join('')+'</ul>';
   } else {
-    h += '<div class="mateveredicto"><b>Todo en orden:</b> deficit, proteina, sueno y entrenamiento van donde deben. Manten esto y el '+prettyDateY(NEXT_CONTROL)+' se vera.</div>';
+    h += '<div class="mateveredicto"><b>Todo en orden:</b> deficit, proteina, sueno y entrenamiento van donde deben. Manten esto y en el proximo control se vera.</div>';
   }
 
   cont.innerHTML = h;
@@ -3555,8 +3888,11 @@ function renderBody(){
   try{ renderBrazo(); }catch(e){ console.error('renderBrazo', e); }
   pintarManual();
   try{ renderMate(); }catch(e){ console.error('renderMate', e); }
-  const faltan = Math.max(0, Math.round((new Date(NEXT_CONTROL+'T00:00:00') - new Date(todayStr()+'T00:00:00'))/86400000));
-  document.getElementById('nextControl').innerHTML = 'Proximo control: ~'+prettyDateY(NEXT_CONTROL)+' (estimado) &middot; faltan '+faltan+' dias &middot; Revo Sport, sede Centro';
+  const meta = horizonte();
+  document.getElementById('chipControl').textContent = meta.vencido ? 'pendiente' : '~' + prettyDate(NEXT_CONTROL);
+  document.getElementById('nextControl').innerHTML = meta.vencido
+    ? 'Tu control estimado (~'+prettyDateY(NEXT_CONTROL)+') ya paso. Si te hiciste el InBody, toca actualizar metas y rutina con esos datos; si no, pidelo en Revo Sport, sede Centro.'
+    : 'Proximo control: ~'+prettyDateY(NEXT_CONTROL)+' (estimado) &middot; faltan '+meta.dias+' dias &middot; Revo Sport, sede Centro';
 
   const log = app.body.log.slice().sort((a,b)=>a.date<b.date?-1:1);
   const diffEl = document.getElementById('pesoDiff');
@@ -3882,7 +4218,7 @@ document.getElementById('restoreInput') && document.getElementById('restoreInput
   ev.target.value = '';
   if(!file) return;
   try{
-    const bruto = JSON.parse(await file.text());
+    const bruto = JSON.parse(await file.text(), limpiarDato);
     if(!bruto || typeof bruto !== 'object') throw new Error('formato');
     // Formato 2: {formato:2, app:{...}, salud:{...}}. Formato 1: la app suelta.
     const datos = bruto.app ? bruto.app : bruto;
@@ -3943,12 +4279,23 @@ function renderAll(){
 // Abre en el entrenamiento que toca hoy; si la app sigue abierta al dia siguiente, salta a ese
 let diaAbierto = todayStr();
 activeDay = indiceDeHoy();
+function revisarDia(){ if(cambiarDiaNutricion()){ renderNutri(); renderBody(); } }
 document.addEventListener('visibilitychange', ()=>{
-  if(document.hidden || todayStr() === diaAbierto) return;
+  if(document.hidden) return;
+  revisarDia();
+  if(todayStr() === diaAbierto) return;
   diaAbierto = todayStr();
   activeDay = indiceDeHoy();
   try{ renderTraining(); }catch(e){}
 });
+// A medianoche con la app delante: pasa la comida, pero no te cambia de entrenamiento a medias
+setInterval(()=>{ if(!document.hidden) revisarDia(); }, 60000);
+
+// El iPhone acerca la pagina al tocar un campo con letra pequena (los kg, las comidas) y hay que
+// alejarla a mano. Con esto no lo hace, y el zoom con dos dedos sigue funcionando.
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)){
+  document.querySelector('meta[name=viewport]').setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0');
+}
 
 (async function init(){
   try{ loadLocal(); }catch(e){ console.error('loadLocal', e); try{ normalizeApp(); }catch(e2){ app = { training:{days:{},lastDone:{}}, prevWeights:{}, prs:{}, body:{log:[]}, nutrition:{date:todayStr(),foods:[],water:0,favorites:[],history:[]}, version:5.2 }; } }
