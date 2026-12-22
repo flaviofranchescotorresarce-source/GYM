@@ -5,7 +5,12 @@
 //  - Abrir la URL /exec en el navegador           -> sirve la app (HTML)
 //  - La app pide datos con  /exec?token=...        -> devuelve el progreso (JSON)
 //  - La app manda POST con {token, app}            -> guarda el progreso
+//  - La app manda POST con {token, iaClave}        -> guarda la clave de la IA (una sola vez)
+//  - La app manda POST con {token, ia}             -> pregunta a la IA de Google por ti
 // Todo el progreso vive en la celda A1 de la pestana "datos".
+//
+// DESPUES DE PEGAR ESTE ARCHIVO: elige arriba la funcion autorizarIA, pulsa Ejecutar y acepta el
+// permiso. Luego publica una version nueva. Sin ese permiso todo funciona menos la IA.
 
 const TOKEN = 'arnold-2026-fxt-7391'; // debe coincidir con CLOUD_TOKEN en el HTML (Index)
 
@@ -47,6 +52,86 @@ function leerLog_() {
     const raw = getSheet_().getRange(5, 1).getValue();
     return raw ? JSON.parse(raw) : [];
   } catch (err) { return []; }
+}
+
+/* ---------- IA de Google: analizador de comida ----------
+   La clave se escribe UNA vez en la app y se queda aqui, en las propiedades del script: no esta
+   en la hoja, ni en la copia de seguridad, ni en el HTML (que es publico). La app manda la
+   pregunta, este codigo se la pasa a Google y devuelve la respuesta. La clave nunca vuelve a
+   salir de aqui, y por eso sirve para todos tus dispositivos sin volver a pegarla. */
+const IA_API = 'https://generativelanguage.googleapis.com/v1beta/';
+const IA_MAX_DIA = 150;   // el TOKEN se puede leer en el HTML: este tope evita que un extrano gaste tu cupo
+
+// Ejecutala UNA vez desde el editor (boton Ejecutar) al pegar este archivo. Google pide permiso
+// para "conectarse a un servicio externo", que es justo hablar con la IA.
+function autorizarIA() {
+  const r = UrlFetchApp.fetch(IA_API + 'models', { muteHttpExceptions: true });
+  Logger.log('Permiso correcto: Google respondio (' + r.getResponseCode() + '). Clave de la IA: '
+    + (claveIA_() ? 'guardada.' : 'todavia no, conectala desde la app.') + ' Ahora publica una version nueva.');
+}
+
+function claveIA_() {
+  try { return PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') || ''; } catch (err) { return ''; }
+}
+
+// Devuelve siempre { estado, cuerpo }: el codigo HTTP de Google y su respuesta tal cual.
+// estado 0 = no se llego a hablar con Google, y motivo dice por que.
+function llamarIA_(clave, ruta, cuerpo) {
+  const op = { method: cuerpo ? 'post' : 'get', headers: { 'x-goog-api-key': clave }, muteHttpExceptions: true };
+  if (cuerpo) { op.contentType = 'application/json'; op.payload = JSON.stringify(cuerpo); }
+  try {
+    const r = UrlFetchApp.fetch(IA_API + ruta + (cuerpo ? '' : '?pageSize=200'), op);
+    let datos = null;
+    try { datos = JSON.parse(r.getContentText()); } catch (err) {}
+    return { estado: r.getResponseCode(), cuerpo: datos };
+  } catch (err) {
+    const msg = String((err && err.message) || err);
+    return { estado: 0, motivo: /external_request/.test(msg) ? 'permiso' : 'red' };
+  }
+}
+
+// Guarda la clave salvo que Google diga que no vale: una mal copiada nunca pisa a una que funciona.
+// Si Google esta saturado, o se confunde con la ubicacion de este servidor, la guarda igual: la app
+// ya la probo antes de mandarla. Con la clave vacia, la quita.
+function guardarClaveIA_(valor) {
+  const props = PropertiesService.getScriptProperties();
+  const clave = String(valor || '').trim();
+  if (!clave) { props.deleteProperty('GEMINI_KEY'); return { ok: true, ia: false }; }
+  const r = llamarIA_(clave, 'models');
+  const mala = [400, 401, 403].indexOf(r.estado) !== -1 && !/location is not supported/i.test(JSON.stringify(r.cuerpo));
+  if (!r.estado || mala) return { ok: false, ia: !!claveIA_(), estado: r.estado, motivo: r.motivo, cuerpo: r.cuerpo };
+  props.setProperty('GEMINI_KEY', clave);
+  return { ok: true, ia: true };
+}
+
+// Suma una consulta a las de hoy. Devuelve '' si puede seguir, o el motivo si no. Lleva candado
+// porque varias peticiones a la vez leerian el mismo numero y pasarian todas el tope. Se suelta
+// antes de hablar con Google, que puede tardar, para no frenar el guardado de tu progreso.
+function contarIA_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return 'nube';
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const hoy = hoyISO_();
+    const uso = String(props.getProperty('IA_USO') || '').split(' ');
+    const van = uso[0] === hoy ? Number(uso[1]) || 0 : 0;
+    if (van >= IA_MAX_DIA) return 'tope';
+    props.setProperty('IA_USO', hoy + ' ' + (van + 1));
+    return '';
+  } catch (err) {
+    return 'nube';
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function preguntarIA_(p) {
+  const clave = claveIA_();
+  if (!clave) return { estado: 0, motivo: 'sin-clave' };
+  const ruta = String(p.ruta || '');
+  if (!/^models(\/[\w.\-]+:generateContent)?$/.test(ruta)) return { estado: 0, motivo: 'ruta' };
+  const freno = contarIA_();
+  return freno ? { estado: 0, motivo: freno } : llamarIA_(clave, ruta, p.cuerpo);
 }
 
 // GET: con token -> datos (JSON). Sin token -> sirve la app (HTML).
@@ -131,7 +216,8 @@ function doGet(e) {
     let app = null, salud = null;
     try { const raw = sh.getRange(1, 1).getValue(); app = raw ? JSON.parse(raw) : null; } catch (err) {}
     try { const raw3 = sh.getRange(3, 1).getValue(); salud = raw3 ? JSON.parse(raw3) : null; } catch (err) {}
-    return json_({ app: app, salud: salud });
+    // ia: si ya hay clave guardada (true/false), nunca la clave
+    return json_({ app: app, salud: salud, ia: !!claveIA_() });
   }
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Rutina Arnold X')
@@ -146,6 +232,9 @@ function doPost(e) {
   let body = {};
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ error: 'json invalido' }); }
   if (body.token !== TOKEN) return json_({ error: 'token invalido' });
+  // La IA va antes de abrir la hoja: no la necesita, y asi contesta mas rapido
+  if (body.iaClave !== undefined) return json_(guardarClaveIA_(body.iaClave));
+  if (body.ia) return json_({ ia: preguntarIA_(body.ia) });
   const sh = getSheet_();
 
   // Restaurar una copia de seguridad completa de los datos del Watch.

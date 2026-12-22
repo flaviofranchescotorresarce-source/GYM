@@ -72,18 +72,37 @@ Todos los dispositivos ven el mismo progreso porque todos usan la misma hoja de 
 
 ---
 
-## Análisis de comida por foto (IA gratis)
-La pestaña Nutrición tiene un botón **"📷 Analizar foto de comida"** que usa la API gratuita de Google Gemini (también la búsqueda de alimentos por nombre y "contar el día en una frase").
+## IA del analizador de comida: conectar una sola vez
 
-**La clave ya no va dentro del HTML:** el HTML es público y cualquiera podría usarla (la que estaba escrita ahí era inválida: Google respondía `API key not valid`). Ahora la app te la pide **la primera vez** que usas una función de IA en cada dispositivo y la guarda solo en ese dispositivo.
+El analizador de la pestaña Nutrición (**Escribir**, **Mi dia**, **Foto** y **Codigo**) usa la IA gratuita de Google, Gemini. Hace falta una clave tuya, y **se pega una sola vez**: queda guardada en tu Apps Script y sirve para el iPhone, el PC y cualquier dispositivo nuevo. Si iOS borra los datos de la app, tampoco hay que volver a ponerla.
 
-1. Entra a [aistudio.google.com/apikey](https://aistudio.google.com/apikey) con tu cuenta de Google → **Create API key**.
-2. Copia la clave: **empieza por `AIza`**. Si lo que copias empieza por otra cosa (por ejemplo `AQ.`), no es la clave correcta.
-3. En la app, pulsa "📷 Analizar foto de comida" y pégala cuando te la pida. Repite en el PC y en el iPhone.
+### 1. Prepara tu nube (una sola vez)
+1. Abre tu hoja → **Extensiones → Apps Script** → archivo `Code.gs`: borra todo, pega el contenido de [google-apps-script.gs](google-apps-script.gs) y guarda (Ctrl+S).
+2. Arriba, en la lista de funciones, elige **`autorizarIA`** y pulsa **Ejecutar**.
+3. Google pide un permiso nuevo, "conectarse a un servicio externo" (es hablar con la IA): **Revisar permisos** → tu cuenta → *Configuración avanzada → Ir al proyecto* → **marca todas las casillas** → **Continuar**. Abajo debe salir *"Permiso correcto"*.
+4. **Implementar → Administrar implementaciones → lápiz → Versión: Nueva versión → Implementar**. La URL `/exec` no cambia.
 
-Si la app dice *"API key invalida"*, vuelve a intentarlo y te la pedirá de nuevo.
+> ¿No quieres tocar Apps Script ahora? El analizador funciona igual, pero la clave se queda solo en el dispositivo donde la pegues. El día que actualices `Code.gs`, la app la sube sola a tu nube.
 
-Las estimaciones de la IA son aproximadas: revisa los alimentos detectados (puedes quitar los que no correspondan con ✕) antes de pulsar "Agregar al dia".
+### 2. Conecta la clave (una sola vez, en cualquier dispositivo)
+1. En la app: **Nutrición → Agregar otra comida → Conectar**.
+2. Entra a [aistudio.google.com/apikey](https://aistudio.google.com/apikey) con tu cuenta de Google → **Create API key**. Es gratis y no pide tarjeta.
+3. Cópiala con su botón de copiar, pégala en la app y pulsa **Conectar**. Las claves nuevas empiezan por `AQ.`; las antiguas, por `AIza`, y también valen.
+
+Si la acabas de crear, Google tarda hasta un minuto en activarla: la app espera y sigue probando sola. Cuando ponga *"IA conectada en todos tus dispositivos"*, ya está. Para cambiarla o quitarla, pulsa **Cambiar** ahí mismo.
+
+### Si algo no funciona
+Ningún error borra la clave. La app solo pide otra cuando Google rechaza la que hay.
+
+| La app dice | Qué hacer |
+|---|---|
+| *Tu nube usa un Code.gs antiguo* | Haz el paso 1 de arriba. |
+| *A tu nube le falta un permiso* | Ejecuta `autorizarIA` (paso 1, puntos 2 y 3) y publica una versión nueva. |
+| *Se acabó el cupo gratis* | Cada modelo de Google tiene su cupo diario y la app pasa sola al siguiente; este aviso sale cuando se agotan todos. Se renuevan de madrugada. |
+| *Google rechazó la clave guardada* | La borraste o caducó: crea otra y pégala. |
+| *Tu nube ya hizo 150 consultas hoy* | Es el tope de `IA_MAX_DIA` en `Code.gs`. Está porque el token es público: así nadie puede gastarte el cupo sin límite. |
+
+Las estimaciones son aproximadas: revisa los gramos antes de agregar, porque al cambiarlos se recalculan las calorías y los macros. En el plan gratis, Google puede usar lo que envías (textos y fotos) para mejorar sus productos: haz la foto solo a la comida.
 
 ## Conectar el Apple Watch (datos de Salud)
 
