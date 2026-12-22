@@ -104,18 +104,34 @@ function guardarClaveIA_(valor) {
   return { ok: true, ia: true };
 }
 
+// Suma una consulta a las de hoy. Devuelve '' si puede seguir, o el motivo si no. Lleva candado
+// porque varias peticiones a la vez leerian el mismo numero y pasarian todas el tope. Se suelta
+// antes de hablar con Google, que puede tardar, para no frenar el guardado de tu progreso.
+function contarIA_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return 'nube';
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const hoy = hoyISO_();
+    const uso = String(props.getProperty('IA_USO') || '').split(' ');
+    const van = uso[0] === hoy ? Number(uso[1]) || 0 : 0;
+    if (van >= IA_MAX_DIA) return 'tope';
+    props.setProperty('IA_USO', hoy + ' ' + (van + 1));
+    return '';
+  } catch (err) {
+    return 'nube';
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function preguntarIA_(p) {
   const clave = claveIA_();
   if (!clave) return { estado: 0, motivo: 'sin-clave' };
   const ruta = String(p.ruta || '');
   if (!/^models(\/[\w.\-]+:generateContent)?$/.test(ruta)) return { estado: 0, motivo: 'ruta' };
-  const props = PropertiesService.getScriptProperties();
-  const hoy = hoyISO_();
-  const uso = String(props.getProperty('IA_USO') || '').split(' ');
-  const van = uso[0] === hoy ? Number(uso[1]) || 0 : 0;
-  if (van >= IA_MAX_DIA) return { estado: 0, motivo: 'tope' };
-  props.setProperty('IA_USO', hoy + ' ' + (van + 1));
-  return llamarIA_(clave, ruta, p.cuerpo);
+  const freno = contarIA_();
+  return freno ? { estado: 0, motivo: freno } : llamarIA_(clave, ruta, p.cuerpo);
 }
 
 // GET: con token -> datos (JSON). Sin token -> sirve la app (HTML).
