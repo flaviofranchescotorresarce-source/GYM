@@ -167,19 +167,22 @@ Debajo, repite **las mismas tres acciones** por cada dato, con su propia URL al 
 | 2 | Pasos | **Step Count** | Igual que la energía | `&pasos=` |
 | 3 | Pulso en reposo | **Resting Heart Rate** | Start Date *is today* · Sort by *Start Date*, *Latest First* · Limit **1** | `&fcReposo=` |
 | 4 | Variabilidad | **Heart Rate Variability** | Igual que el pulso | `&vfc=` |
-| 5 | Sueño | **Sleep** (antes *Sleep Analysis*) | **End Date** *is today* · Limit apagado | `&sueno=` y `&fases=` (ver abajo) |
+| 5 | Sueño | **Sleep** (antes *Sleep Analysis*) | Start Date *is in the last* **2 days** · Limit apagado | `&desde=`, `&hasta=` y `&fases=` (ver abajo) |
 | 6 | Peso, solo si tu báscula lo manda a Salud | **Weight** | Igual que el pulso | `&peso=` |
 
 > **Un envío por dato, y en ese orden.** Si un dato no tiene muestras de hoy, el Atajo **se detiene ahí** y no ejecuta el resto. Con un envío por dato, lo anterior ya llegó. Los que pueden faltar van al final.
 >
 > **Debe decir *Find All Health Samples*.** Si pone *Filter*, está buscando dentro del resultado anterior y no en Salud: toca esa variable y elige *All Health Samples*.
 
-**El sueño lleva una acción más.** Son muchos tramos (Core, Deep, REM, Awake), y hay que descontar el rato despierto:
+**El sueño va distinto.** Son muchos tramos (Core, Deep, REM, Awake) y la noche empieza el día anterior, así que se manda la hora de cada tramo y la nube hace la cuenta. Bastan dos acciones:
 
-1. **Find Health Samples** (Sleep, *End Date is today*). Es *End Date* porque anoche empezaste a dormir *ayer*.
-2. **Get Details of Health Samples** → **Duration**
-3. **Get Details of Health Samples** → **Value**. Toca su variable de entrada y elige **Health Samples**, no *Duration*.
-4. **Get Contents of URL**: `TU_URL/exec?token=arnold-2026-fxt-7391&sueno=`⟨Duration⟩`&fases=`⟨Value⟩
+1. **Find Health Samples**: Type **Sleep**, Start Date **is in the last 2 days**, Limit apagado.
+2. **Get Contents of URL**: escribe `TU_URL/exec?token=arnold-2026-fxt-7391&desde=` y completa así:
+   - tras `&desde=`, la variable **Health Samples**. Tócala, elige **Start Date** y pon **Date Format** en **ISO 8601**.
+   - escribe `&hasta=` y repite con **End Date**, también en **ISO 8601**.
+   - escribe `&fases=` y repite con **Value**.
+
+Si al tocar la variable no te deja elegir el dato, sácalo antes con **Get Details of Health Samples** (uno para cada dato, siempre con *Health Samples* de entrada).
 
 Si iOS dice *"This action is trying to share N health items, which is not allowed"*: Ajustes → **Apps** → **Shortcuts** → **Advanced** → **Allow Sharing Large Amounts of Data**. Vale para todos tus Atajos, así que tenlo en cuenta si instalas alguno de otra persona.
 
@@ -208,13 +211,14 @@ Pestaña **Progreso** → tarjeta **Apple Watch · Salud**:
 | *Varias muestras pegadas*, o *no es creíble* | Lo mismo: falta Group By *Day* o está encendido Fill Missing. |
 | *Llegó vacío* | En la URL, toca la variable del final y elige el **Value** de la acción de encima. Si ya lo es, en Ajustes → **Privacy & Security** → **Health** → **Shortcuts** permite leer ese dato. |
 | *Un texto sin número* | Falta la acción **Get Details of Health Samples** → **Value** antes de la URL. |
-| *Salen 15 h* de sueño | Suma también el rato en la cama o despierto: añade `&fases=` (paso 4). |
+| *No entiendo las horas* del sueño | En la URL, toca *Start Date* y *End Date* y pon **Date Format** en **ISO 8601** (paso 4). |
+| *Salen 15 h* de sueño, o *un tramo suelto* | Manda el sueño como en el paso 4, con `&desde=`, `&hasta=` y `&fases=`. |
 | *No llega nada desde el …* | La automatización no corre. Haz el paso 5 y, mientras, usa **Traer datos ahora**. |
 | *Tu nube usa un Code.gs antiguo* | Haz el paso 1. |
 
 Si la energía o los pasos salen bastante más altos que en la app Salud, se están sumando el iPhone y el reloj: en **Find Health Samples** añade el filtro **Source** → tu Apple Watch.
 
-Lo que no es creíble no se guarda ni pisa lo que ya había. El número vale con punto, coma o unidades (`412.38`, `412,38`, `512 kcal`), y el sueño en `h:mm:ss`, minutos u horas.
+Lo que no es creíble no se guarda ni pisa lo que ya había. El número vale con punto, coma o unidades (`412.38`, `412,38`, `512 kcal`), y el sueño también como duración (`&sueno=7:10:00`).
 
 ### Qué hace la app con esto
 - **Energía activa** → muestra tu gasto real del día (basal 1491 + activas) y el déficit verdadero. **La meta sigue fija en 1500 kcal**: el Watch sobreestima el gasto y "comerse" las calorías del ejercicio es la forma clásica de estancar un déficit.

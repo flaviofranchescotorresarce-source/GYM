@@ -278,6 +278,7 @@ function leerCopias_() {
 const TOTAL_DIA = 'En Find Health Samples pon Start Date is today y Group By Day, y APAGA Limit y Fill Missing.';
 const ULTIMA = 'En Find Health Samples pon Start Date is today, Sort by Start Date, Latest First y Limit 1.';
 const MAXIMA = 'En Find Health Samples pon Start Date is today, Sort by Value, el mayor primero, y Limit 1.';
+const NOCHE = 'Manda el sueno con &desde=, &hasta= y &fases=, como dicen las instrucciones.';
 
 // min y max: lo creible. junta: que hacer si llegan varias lecturas. total: se acumula durante el dia.
 // suelta: por debajo de esto no es el total de un dia, es una sola muestra.
@@ -285,21 +286,22 @@ const SALUD = {
   activas:       { nombre: 'Energia activa',  unidad: ' kcal', min: 0,  max: 4000,  junta: 'suma', total: true, suelta: 50, arreglo: TOTAL_DIA },
   pasos:         { nombre: 'Pasos',           unidad: '',      min: 0,  max: 50000, junta: 'suma', total: true, suelta: 300, entero: true, arreglo: TOTAL_DIA },
   ejercicioMin:  { nombre: 'Ejercicio',       unidad: ' min',  min: 0,  max: 1440,  junta: 'suma', total: true, arreglo: TOTAL_DIA },
-  sueno:         { nombre: 'Sueno',           unidad: ' h',    min: 1,  max: 13,    arreglo: 'En Find Health Samples (Sleep) pon End Date is today y APAGA Limit; despues, Get Duration.' },
+  sueno:         { nombre: 'Sueno',           unidad: ' h',    min: 1,  max: 13,    arreglo: NOCHE },
   fcReposo:      { nombre: 'Pulso en reposo', unidad: ' ppm',  min: 25, max: 150,   junta: 'media', arreglo: ULTIMA },
   vfc:           { nombre: 'Variabilidad',    unidad: ' ms',   min: 1,  max: 500,   junta: 'media', arreglo: ULTIMA },
   fcCardioMax:   { nombre: 'Pulso maximo',    unidad: ' ppm',  min: 40, max: 230,   junta: 'max', arreglo: MAXIMA },
   fcCardioMedia: { nombre: 'Pulso medio',     unidad: ' ppm',  min: 40, max: 230,   junta: 'media', arreglo: TOTAL_DIA },
   peso:          { nombre: 'Peso',            unidad: ' kg',   min: 30, max: 250,   junta: 'ultimo', arreglo: ULTIMA }
 };
-const CAMPOS_SALUD = Object.keys(SALUD).concat('suenoMin');
+const OTRO_NOMBRE = { suenoMin: 'sueno', desde: 'sueno' };   // otras formas de mandar el mismo dato
+const CAMPOS_SALUD = Object.keys(SALUD).concat(Object.keys(OTRO_NOMBRE));
 
 // Los nombres se escriben a mano en el Atajo: valen tambien con mayusculas, acentos o enie.
 function camposDe_(datos) {
   const out = {};
   Object.keys(datos || {}).forEach(function (k) {
     const limpio = k.normalize('NFD').replace(/[\u0300-\u036f\s]/g, '').toLowerCase();
-    CAMPOS_SALUD.concat('fecha', 'fases', 'prueba').forEach(function (c) { if (c.toLowerCase() === limpio) out[c] = datos[k]; });
+    CAMPOS_SALUD.concat('hasta', 'fases', 'fecha', 'prueba').forEach(function (c) { if (c.toLowerCase() === limpio) out[c] = datos[k]; });
   });
   return out;
 }
@@ -340,11 +342,24 @@ function guardarSalud_(datos) {
     Object.keys(SALUD).forEach(function (k) { if (previo[k] !== undefined) nuevo[k] = previo[k]; });
 
     const bien = [], mal = [], espera = [], recibido = {}, estado = {};
+    let otraNoche = false;
     CAMPOS_SALUD.forEach(function (k) {
       if (campos[k] === undefined) return;
-      const que = k === 'suenoMin' ? 'sueno' : k, d = SALUD[que];
-      const r = leerDato_(k, campos[k], previo[que], hora, campos.fases);
+      const que = OTRO_NOMBRE[k] || k, d = SALUD[que];
+      let r = leerDato_(k, campos[k], previo[que], hora, campos);
       recibido[k] = corto_(campos[k], 120);
+      if (r.noches) {
+        // Cada noche va al dia en que te despiertas, y no encoge: si sale menor, es que ya no entro entera
+        Object.keys(r.noches).forEach(function (x) {
+          const h = r.noches[x], s = x === dia ? nuevo : (salud[x] || {});
+          if (h < d.min || h > d.max || h <= (s.sueno || 0)) return;
+          s.sueno = h;
+          if (x !== dia && !prueba) { salud[x] = s; otraNoche = true; }
+        });
+        const h = r.noches[dia];
+        r = h > d.max ? { no: 'salen ' + h + ' h, que no es creible. ' + d.arreglo }
+          : nuevo.sueno ? { v: nuevo.sueno } : { espera: 'la noche de hoy aun no esta en Salud.' };
+      }
       estado[que] = Object.assign({ t: Date.now() }, r);
       if (r.v !== undefined) { nuevo[que] = r.v; bien.push(d.nombre + ' ' + r.v + d.unidad); }
       else if (r.espera) espera.push(d.nombre + ': ' + r.espera);
@@ -352,7 +367,7 @@ function guardarSalud_(datos) {
     });
 
     if (!prueba) {
-      if (bien.length) {
+      if (bien.length || otraNoche) {
         salud[dia] = nuevo;
         // Fuera los dias que se quedaron sin ningun dato, y solo los ultimos 90
         Object.keys(salud).forEach(function (x) { if (!salud[x] || !Object.keys(salud[x]).length) delete salud[x]; });
@@ -372,18 +387,22 @@ function guardarSalud_(datos) {
 }
 
 // Que se hace con un dato: { v } se guarda; { no } es un fallo del Atajo; { espera } es normal, aun no toca.
-function leerDato_(k, bruto, previo, hora, fases) {
-  const que = k === 'suenoMin' ? 'sueno' : k, d = SALUD[que], txt = String(bruto === null ? '' : bruto).trim();
+function leerDato_(k, bruto, previo, hora, campos) {
+  const que = OTRO_NOMBRE[k] || k, d = SALUD[que], txt = String(bruto === null ? '' : bruto).trim();
   if (!/\d/.test(txt)) {
     if (txt) return { no: 'llego un texto sin numero (' + corto_(txt, 40) + '). Entre Find Health Samples y la URL pon Get Details of Health Samples.' };
     if (!d.total) return { espera: 'sin lectura de hoy todavia.' };
     if (hora < 8) return { espera: 'vacio, pero es normal: es de madrugada y Salud aun no tiene datos de hoy.' };
     return { no: 'llego vacio. En la URL del Atajo toca la variable que va despues de ' + k + '= y elige el Value de la accion de encima. Si ya es esa, revisa que Atajos tenga permiso para leer este dato en Salud.' };
   }
+  if (k === 'desde') {
+    const noches = nochesDe_(txt, campos.hasta, campos.fases);
+    return noches ? { noches: noches } : { no: 'no entiendo las horas (' + corto_(txt, 40) + '). En la URL, desde lleva Start Date y hasta lleva End Date: toca cada una y pon Date Format en ISO 8601.' };
+  }
   if (que === 'sueno') {
-    const h = Math.round(horasSueno_(txt, fases, k === 'suenoMin') * 100) / 100;
+    const h = Math.round(horasSueno_(txt, campos.fases, k === 'suenoMin') * 100) / 100;
     if (h >= d.min && h <= d.max) return { v: h };
-    if (h > d.max && h <= 24) return { no: 'salen ' + h + ' h: esta sumando tambien el rato en la cama o despierto. Manda las fases (&fases=) como dicen las instrucciones.' };
+    if (h > d.max && h <= 24) return { no: 'salen ' + h + ' h: esta sumando tambien el rato en la cama o despierto. ' + d.arreglo };
     if (h > 0 && h < d.min) return { no: 'solo ' + h + ' h: llego un tramo suelto, no la noche entera. ' + d.arreglo };
     return { no: 'llego ' + corto_(txt, 40) + ', que no es una duracion creible. ' + d.arreglo };
   }
@@ -441,12 +460,43 @@ function juntar_(n, como) {
   return como === 'media' ? suma / n.length : suma;
 }
 
-// Horas dormidas. Atajos escribe cada tramo como un reloj: 1:30:00, o 45:00 si no llega a una hora. Se
-// separan bien aunque la URL los pegue. Con las fases (Core, Deep, Awake...) se quita lo que no es dormir.
+// Horas dormidas de cada noche, { dia en que te despiertas: horas }, con el inicio y el fin de cada tramo.
+// Es lo exacto: la noche empieza el dia anterior, y sumando duraciones se perdia lo de antes de medianoche.
+// Las horas llegan en ISO 8601 y se leen bien aunque la URL las pegue. null si no cuadran.
+function nochesDe_(desde, hasta, fases) {
+  const horas = function (t) {
+    return (String(t || '').match(/\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?/g) || []).map(function (x) { return Date.parse(x + (x.length < 19 ? ':00Z' : 'Z')); });
+  };
+  const ini = horas(desde), fin = horas(hasta), nombres = fasesDe_(fases), dias = {}, out = {};
+  if (!ini.length || ini.length !== fin.length) return null;
+  ini.forEach(function (a, i) {
+    const dia = new Date(fin[i] + 6 * 3600000).toISOString().slice(0, 10);   // de 18:00 a 18:00
+    const n = dias[dia] = dias[dia] || { dormido: [], cama: [] }, f = nombres.length === ini.length ? nombres[i] : '';
+    if (/bed|cama/i.test(f)) n.cama.push([a, fin[i]]);
+    else if (!/awake|despiert/i.test(f)) n.dormido.push([a, fin[i]]);
+  });
+  Object.keys(dias).forEach(function (x) {
+    const tramos = dias[x].dormido.length ? dias[x].dormido : dias[x].cama;   // sin fases de sueno, vale el rato en la cama
+    let total = 0, hastaAqui = 0;   // lo que miden a la vez el iPhone y el reloj cuenta una vez
+    tramos.sort(function (p, q) { return p[0] - q[0]; }).forEach(function (t) {
+      if (t[1] > hastaAqui) { total += t[1] - Math.max(t[0], hastaAqui); hastaAqui = t[1]; }
+    });
+    out[x] = Math.round(total / 36000) / 100;
+  });
+  return out;
+}
+
+// Los nombres de las fases, en ingles o espanol, aunque lleguen pegados: CoreDeepAwakeREM
+function fasesDe_(t) {
+  return String(t || '').match(/in ?bed|en (?:la )?cama|awake|despiert[oa]|asleep(?:[ (]+(?:core|deep|rem))?|dormid[oa]|core|principal|central|esencial|ligero|deep|profundo|rem/gi) || [];
+}
+
+// Horas dormidas con la duracion de cada tramo. Atajos la escribe como un reloj: 1:30:00, o 45:00 si no
+// llega a una hora. Con las fases se quita lo que no es dormir.
 function horasSueno_(txt, fases, enMinutos) {
   const relojes = txt.match(/\d{1,2}:\d{2}(?::\d{2})?/g);
   if (relojes) {
-    const nombres = String(fases || '').match(/in ?bed|en (?:la )?cama|awake|despiert[oa]|asleep(?:[ (]+(?:core|deep|rem))?|dormid[oa]|core|principal|central|esencial|ligero|deep|profundo|rem/gi) || [];
+    const nombres = fasesDe_(fases);
     const horas = function (vale) {
       return relojes.reduce(function (t, r, i) {
         const p = r.split(':').map(Number);
