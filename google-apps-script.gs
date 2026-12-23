@@ -414,11 +414,15 @@ function leerDato_(k, bruto, previo, hora, campos) {
   if (v === undefined) return { no: 'llego ' + corto_(txt, 40) + ', que no es creible.' + (d.total ? ' Suele ser Fill Missing encendido. ' : ' ') + d.arreglo };
   v = d.entero ? Math.round(v) : Math.round(v * 100) / 100;
   if (!v && !d.suelta) return { espera: 'van 0.' };
+  // 1,234 kcal puede ser un total o una muestra de 1.2, y Salud escribe las muestras justo asi, con tres
+  // decimales. Ante la duda no se guarda (serian miles de kcal falsas), pero se dice como salir de dudas.
+  const miles = que === 'activas' && /^[1-9]\d{0,2},\d{3}(?!\d)/.test(txt)
+    ? ' Si eran ' + txt.replace(/^(\d+),(\d{3}).*$/, '$1$2') + ' kcal, quita del Atajo Format Number: ese separador de miles no se distingue de los decimales.' : '';
   // El total de un dia no baja a la cuarta parte: eso es una muestra suelta, y no debe pisar lo bueno
-  if (d.total && previo && v < previo / 4) return { no: 'llego ' + v + d.unidad + ', mucho menos que lo que ya tenias hoy (' + previo + '): es una muestra suelta. ' + d.arreglo };
+  if (d.total && previo && v < previo / 4) return { no: 'llego ' + v + d.unidad + ', mucho menos que lo que ya tenias hoy (' + previo + '): es una muestra suelta. ' + d.arreglo + miles };
   if (d.suelta && v < d.suelta) {
     if (hora < 12) return { espera: 'van ' + v + d.unidad + '. Es pronto: se guarda cuando pase de ' + d.suelta + '.' };
-    return { no: 'llego solo ' + v + d.unidad + ': es una muestra suelta, no el total del dia. ' + d.arreglo };
+    return { no: 'llego solo ' + v + d.unidad + ': es una muestra suelta, no el total del dia. ' + d.arreglo + miles };
   }
   return { v: v };
 }
