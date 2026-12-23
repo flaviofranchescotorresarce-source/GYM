@@ -34,15 +34,15 @@ function getSheet_() {
   return sh;
 }
 
-// Guarda las ultimas peticiones tal cual llegan (celda A5). Sirve para
-// diagnosticar que manda de verdad el Atajo del iPhone.
-function registrarLog_(texto) {
+// Las ultimas peticiones del Atajo tal como llegaron y que se hizo con cada una (celda A5).
+// La app las ensena en "Ver lo que mando el Atajo".
+function registrarLog_(texto, resultado) {
   try {
     const sh = getSheet_();
     let log = [];
     try { const raw = sh.getRange(5, 1).getValue(); log = raw ? JSON.parse(raw) : []; } catch (err) {}
-    log.push({ t: new Date().toLocaleString(), q: String(texto === undefined ? '' : texto).slice(0, 600) });
-    while (log.length > 15) { log.shift(); }
+    log.push({ t: new Date().toISOString(), q: String(texto || '').slice(0, 400), r: String(resultado || '').slice(0, 400) });
+    while (log.length > 40) { log.shift(); }
     sh.getRange(5, 1).setValue(JSON.stringify(log));
     sh.getRange(5, 2).setValue('Ultimas peticiones del Atajo (diagnostico)');
   } catch (err) {}
@@ -181,43 +181,26 @@ function doGet(e) {
       shl.getRange(3, 2).setValue('Datos de salud vaciados: ' + new Date().toLocaleString());
       return json_({ ok: true, mensaje: 'Datos de salud borrados.' });
     }
-    // Registrar cualquier peticion que traiga algo mas que el token (o sea,
-    // la del Atajo), aunque venga vacia. La app solo manda ?token=... y no ensucia.
-    const qs = e.queryString || '';
-    const extra = qs.split('&').filter(function (p) { return p && p.indexOf('token=') !== 0; });
-    if (extra.length) registrarLog_(qs);
-    // El Atajo puede mandar la salud por GET, mucho mas facil de montar y probar.
-    // Si manda los campos pero vacios, avisar claramente en vez de devolver
-    // el volcado de la app, que despista.
-    if (pideSalud_(e.parameter) && !tieneSalud_(e.parameter)) {
-      const vacios = [];
-      CAMPOS_SALUD.forEach(function (k) { if (e.parameter[k] !== undefined) vacios.push(k); });
-      const hora = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'H'));
-      return json_({
-        ok: false,
-        campos_vacios: vacios,
-        causa_probable: hora < 8
-          ? 'Es de madrugada: Salud aun no tiene datos de HOY, asi que el Atajo manda vacio con razon. Prueba de nuevo durante el dia antes de tocar nada.'
-          : 'A esta hora ya deberia haber datos. Revisa en el Atajo que la variable del final de la URL sea la salida de Combine Text, y que Combine reciba la lista de Get Value from Health Samples.',
-        nota: 'No se guardo nada, pero tampoco se borro: los datos que ya tenias de ese dia siguen intactos.'
-      });
+    // Lo que manda el Atajo: /exec?token=...&activas=512. Con &prueba=1 se revisa sin guardarlo.
+    if (pideSalud_(e.parameter)) {
+      try { return json_(recibirSalud_(e.parameter)); }
+      catch (err) { return json_({ ok: false, mensaje: 'La nube fallo (' + err.message + '). Vuelve a ejecutar el Atajo.' }); }
     }
-    if (tieneSalud_(e.parameter)) {
-      const dia = guardarSalud_(e.parameter);
-      // Eco de diagnostico: "recibido" es lo que mando el Atajo tal cual, y
-      // "guardado" lo que quedo tras validar. Si difieren, el dato venia mal.
-      const recibido = {};
-      CAMPOS_SALUD.forEach(function (k) {
-        if (e.parameter[k] !== undefined) recibido[k] = String(e.parameter[k]).slice(0, 120);
-      });
-      return json_({ ok: true, dia: dia, recibido: recibido, guardado: leerSalud_()[dia] || {} });
+    // La app solo manda el token: si viene algo mas, es el Atajo con un nombre mal escrito
+    const otros = Object.keys(e.parameter).filter(function (k) { return k !== 'token'; });
+    if (otros.length) {
+      const aviso = 'No reconozco ' + corto_(otros.join(', '), 60) + '. Los datos se llaman: ' + Object.keys(SALUD).join(', ') + '.';
+      registrarLog_(otros.map(function (k) { return k + '=' + corto_(e.parameter[k], 120); }).join('&'), aviso);
+      return json_({ ok: false, mensaje: aviso });
     }
     const sh = getSheet_();
     let app = null, salud = null;
     try { const raw = sh.getRange(1, 1).getValue(); app = raw ? JSON.parse(raw) : null; } catch (err) {}
     try { const raw3 = sh.getRange(3, 1).getValue(); salud = raw3 ? JSON.parse(raw3) : null; } catch (err) {}
-    // ia: si ya hay clave guardada (true/false), nunca la clave
-    return json_({ app: app, salud: salud, ia: !!claveIA_() });
+    // ia: si ya hay clave guardada (true/false), nunca la clave. watch: que paso con lo ultimo de cada dato
+    let p = {};
+    try { p = PropertiesService.getScriptProperties().getProperties(); } catch (err) {}
+    return json_({ app: app, salud: salud, ia: !!p.GEMINI_KEY, watch: leerJSON_(p.WATCH) || {}, zona: p.ZONA || Session.getScriptTimeZone() });
   }
   return HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Rutina Arnold X')
@@ -235,6 +218,7 @@ function doPost(e) {
   // La IA va antes de abrir la hoja: no la necesita, y asi contesta mas rapido
   if (body.iaClave !== undefined) return json_(guardarClaveIA_(body.iaClave));
   if (body.ia) return json_({ ia: preguntarIA_(body.ia) });
+  if (body.zona && !body.app) { guardarZona_(body.zona); return json_({ ok: true }); }
   const sh = getSheet_();
 
   // Restaurar una copia de seguridad completa de los datos del Watch.
@@ -247,10 +231,10 @@ function doPost(e) {
   // El Atajo puede mandar {salud:{...}} o los campos sueltos junto al token:
   // ambas formas valen, para que armarlo en el iPhone sea lo mas simple posible.
   if (body.salud) {
-    guardarSalud_(body.salud);
-    if (!body.app) return json_({ ok: true });
-  } else if (!body.app && tieneSalud_(body)) {
-    return json_({ ok: true, dia: guardarSalud_(body) });
+    const r = recibirSalud_(body.salud);
+    if (!body.app) return json_(r);
+  } else if (!body.app && pideSalud_(body)) {
+    return json_(recibirSalud_(body));
   }
 
   if (body.app) {
@@ -287,25 +271,45 @@ function leerCopias_() {
   } catch (err) { return []; }
 }
 
-const CAMPOS_SALUD = ['activas', 'peso', 'sueno', 'suenoMin', 'fcReposo', 'vfc', 'fcCardioMax', 'fcCardioMedia', 'pasos', 'ejercicioMin'];
+/* ---------- Datos del Apple Watch: los manda el Atajo del iPhone ----------
+   El Atajo llama a /exec?token=...&activas=512 y aqui se revisa cada dato antes de guardarlo. Si algo
+   no es creible no se guarda ni pisa lo bueno, y la respuesta dice que tocar en el Atajo. Esa misma
+   explicacion sale en la app, en la tarjeta Apple Watch. */
+const TOTAL_DIA = 'En Find Health Samples pon Start Date is today y Group By Day, y APAGA Limit y Fill Missing.';
+const ULTIMA = 'En Find Health Samples pon Start Date is today, Sort by Start Date, Latest First y Limit 1.';
+const MAXIMA = 'En Find Health Samples pon Start Date is today, Sort by Value, el mayor primero, y Limit 1.';
+const NOCHE = 'Manda el sueno con &desde=, &hasta= y &fases=, como dicen las instrucciones.';
 
-// Con valor util
-function tieneSalud_(datos) {
-  if (!datos) return false;
-  for (let i = 0; i < CAMPOS_SALUD.length; i++) {
-    if (datos[CAMPOS_SALUD[i]] !== undefined && datos[CAMPOS_SALUD[i]] !== '') return true;
-  }
-  return false;
+// min y max: lo creible. junta: que hacer si llegan varias lecturas. total: se acumula durante el dia.
+// suelta: por debajo de esto no es el total de un dia, es una sola muestra.
+const SALUD = {
+  activas:       { nombre: 'Energia activa',  unidad: ' kcal', min: 0,  max: 4000,  junta: 'suma', total: true, suelta: 50, arreglo: TOTAL_DIA },
+  pasos:         { nombre: 'Pasos',           unidad: '',      min: 0,  max: 50000, junta: 'suma', total: true, suelta: 300, entero: true, arreglo: TOTAL_DIA },
+  ejercicioMin:  { nombre: 'Ejercicio',       unidad: ' min',  min: 0,  max: 1440,  junta: 'suma', total: true, arreglo: TOTAL_DIA },
+  sueno:         { nombre: 'Sueno',           unidad: ' h',    min: 1,  max: 13,    arreglo: NOCHE },
+  fcReposo:      { nombre: 'Pulso en reposo', unidad: ' ppm',  min: 25, max: 150,   junta: 'media', arreglo: ULTIMA },
+  vfc:           { nombre: 'Variabilidad',    unidad: ' ms',   min: 1,  max: 500,   junta: 'media', arreglo: ULTIMA },
+  fcCardioMax:   { nombre: 'Pulso maximo',    unidad: ' ppm',  min: 40, max: 230,   junta: 'max', arreglo: MAXIMA },
+  fcCardioMedia: { nombre: 'Pulso medio',     unidad: ' ppm',  min: 40, max: 230,   junta: 'media', arreglo: TOTAL_DIA },
+  peso:          { nombre: 'Peso',            unidad: ' kg',   min: 30, max: 250,   junta: 'ultimo', arreglo: ULTIMA }
+};
+const OTRO_NOMBRE = { suenoMin: 'sueno', desde: 'sueno' };   // otras formas de mandar el mismo dato
+const CAMPOS_SALUD = Object.keys(SALUD).concat(Object.keys(OTRO_NOMBRE));
+
+// Los nombres se escriben a mano en el Atajo: valen tambien con mayusculas, acentos o enie.
+function camposDe_(datos) {
+  const out = {};
+  Object.keys(datos || {}).forEach(function (k) {
+    const limpio = k.normalize('NFD').replace(/[\u0300-\u036f\s]/g, '').toLowerCase();
+    CAMPOS_SALUD.concat('hasta', 'fases', 'fecha', 'prueba').forEach(function (c) { if (c.toLowerCase() === limpio) out[c] = datos[k]; });
+  });
+  return out;
 }
 
-// La clave viene en la URL aunque este vacia: sirve para distinguir
-// "el Atajo no mando nada" de "el Atajo mando un campo vacio".
+// La clave viene en la URL aunque llegue vacia: asi se distingue un dato vacio de una consulta normal
 function pideSalud_(datos) {
-  if (!datos) return false;
-  for (let i = 0; i < CAMPOS_SALUD.length; i++) {
-    if (datos[CAMPOS_SALUD[i]] !== undefined) return true;
-  }
-  return false;
+  const c = camposDe_(datos);
+  return CAMPOS_SALUD.some(function (k) { return c[k] !== undefined; });
 }
 
 function leerSalud_() {
@@ -315,102 +319,239 @@ function leerSalud_() {
   } catch (err) { return {}; }
 }
 
+// Un envio del Atajo: lo guarda, lo apunta en el registro y contesta en claro.
+function recibirSalud_(datos) {
+  const r = guardarSalud_(datos);
+  registrarLog_(Object.keys(datos).filter(function (k) { return k !== 'token'; })
+    .map(function (k) { return k + '=' + corto_(datos[k], 120); }).join('&'), r.mensaje);
+  return r;
+}
+
 function guardarSalud_(datos) {
-  const sh = getSheet_();
+  const campos = camposDe_(datos), prueba = !!campos.prueba;
   const lock = LockService.getScriptLock();
   try { lock.waitLock(10000); } catch (err) {}
   try {
-    let salud = leerSalud_();
-    const dia = diaValido_(datos.fecha);
-    salud[dia] = mezclarSalud_(salud[dia] || {}, datos);
-    const dias = Object.keys(salud).sort();
-    while (dias.length > 90) { delete salud[dias.shift()]; }   // ultimos 90 dias
-    sh.getRange(3, 1).setValue(JSON.stringify(salud));
-    sh.getRange(3, 2).setValue('Ultimo dato del Watch: ' + dia + ' (' + new Date().toLocaleString() + ')');
-    return dia;
+    const sh = getSheet_();
+    // Si la hoja falla al leer, que falle esto tambien: guardar sin lo anterior borraria los 90 dias
+    const raw = sh.getRange(3, 1).getValue();
+    let salud = {};
+    try { salud = raw ? JSON.parse(raw) : {}; } catch (err) {}
+    const zona = zona_(), hora = Number(Utilities.formatDate(new Date(), zona, 'H'));
+    const dia = diaValido_(campos.fecha, zona), previo = salud[dia] || {}, nuevo = {};
+    Object.keys(SALUD).forEach(function (k) { if (previo[k] !== undefined) nuevo[k] = previo[k]; });
+
+    const bien = [], mal = [], espera = [], recibido = {}, estado = {};
+    let otraNoche = false;
+    CAMPOS_SALUD.forEach(function (k) {
+      if (campos[k] === undefined) return;
+      const que = OTRO_NOMBRE[k] || k, d = SALUD[que];
+      let r = leerDato_(k, campos[k], previo[que], hora, campos);
+      recibido[k] = corto_(campos[k], 120);
+      if (r.noches) {
+        // Cada noche va al dia en que te despiertas, y no encoge: si sale menor, es que ya no entro entera
+        Object.keys(r.noches).forEach(function (x) {
+          const h = r.noches[x], s = x === dia ? nuevo : (salud[x] || {});
+          if (h < d.min || h > d.max || h <= (s.sueno || 0)) return;
+          s.sueno = h;
+          if (x !== dia && !prueba) { salud[x] = s; otraNoche = true; }
+        });
+        const h = r.noches[dia];
+        r = h > d.max ? { no: 'salen ' + h + ' h, que no es creible. ' + d.arreglo }
+          : nuevo.sueno ? { v: nuevo.sueno } : { espera: 'la noche de hoy aun no esta en Salud.' };
+      }
+      estado[que] = Object.assign({ t: Date.now() }, r);
+      if (r.v !== undefined) { nuevo[que] = r.v; bien.push(d.nombre + ' ' + r.v + d.unidad); }
+      else if (r.espera) espera.push(d.nombre + ': ' + r.espera);
+      else mal.push(d.nombre + ': ' + r.no);
+    });
+
+    if (!prueba) {
+      if (bien.length || otraNoche) {
+        salud[dia] = nuevo;
+        // Fuera los dias que se quedaron sin ningun dato, y solo los ultimos 90
+        Object.keys(salud).forEach(function (x) { if (!salud[x] || !Object.keys(salud[x]).length) delete salud[x]; });
+        const dias = Object.keys(salud).sort();
+        while (dias.length > 90) { delete salud[dias.shift()]; }
+        sh.getRange(3, 1).setValue(JSON.stringify(salud));
+        sh.getRange(3, 2).setValue('Ultimo dato del Watch: ' + dia + ' (' + new Date().toLocaleString() + ')');
+      }
+      anotarEstado_(estado);
+    }
+    const partes = [];
+    if (bien.length) partes.push((prueba ? 'PRUEBA, no se guarda. Valdria: ' : 'Guardado: ') + bien.join(', ') + '.');
+    if (mal.length) partes.push('NO guardado. ' + mal.join(' '));
+    if (espera.length) partes.push(espera.join(' '));
+    return { ok: !mal.length, mensaje: partes.join(' '), dia: dia, recibido: recibido, guardado: prueba ? previo : nuevo };
   } finally { try { lock.releaseLock(); } catch (err) {} }
 }
 
-// Atajos manda la fecha en el formato del idioma del iPhone (26/7/2026...).
-// Si no llega exactamente como 2026-07-26, se usa la fecha del servidor.
-function diaValido_(f) {
-  const s = String(f || '').slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : hoyISO_();
+// Que se hace con un dato: { v } se guarda; { no } es un fallo del Atajo; { espera } es normal, aun no toca.
+function leerDato_(k, bruto, previo, hora, campos) {
+  const que = OTRO_NOMBRE[k] || k, d = SALUD[que], txt = String(bruto === null ? '' : bruto).trim();
+  if (!/\d/.test(txt)) {
+    if (txt) return { no: 'llego un texto sin numero (' + corto_(txt, 40) + '). Entre Find Health Samples y la URL pon Get Details of Health Samples.' };
+    if (!d.total) return { espera: 'sin lectura de hoy todavia.' };
+    if (hora < 8) return { espera: 'vacio, pero es normal: es de madrugada y Salud aun no tiene datos de hoy.' };
+    return { no: 'llego vacio. En la URL del Atajo toca la variable que va despues de ' + k + '= y elige el Value de la accion de encima. Si ya es esa, revisa que Atajos tenga permiso para leer este dato en Salud.' };
+  }
+  if (k === 'desde') {
+    const noches = nochesDe_(txt, campos.hasta, campos.fases);
+    return noches ? { noches: noches } : { no: 'no entiendo las horas (' + corto_(txt, 40) + '). En la URL, desde lleva Start Date y hasta lleva End Date: toca cada una y pon Date Format en ISO 8601.' };
+  }
+  if (que === 'sueno') {
+    const h = Math.round(horasSueno_(txt, campos.fases, k === 'suenoMin') * 100) / 100;
+    if (h >= d.min && h <= d.max) return { v: h };
+    if (h > d.max && h <= 24) return { no: 'salen ' + h + ' h: esta sumando tambien el rato en la cama o despierto. ' + d.arreglo };
+    if (h > 0 && h < d.min) return { no: 'solo ' + h + ' h: llego un tramo suelto, no la noche entera. ' + d.arreglo };
+    return { no: 'llego ' + corto_(txt, 40) + ', que no es una duracion creible. ' + d.arreglo };
+  }
+  let op = lecturas_(txt, d.entero).map(function (n) { return juntar_(n, d.junta); });
+  if (!op.length) return { no: 'llegaron varias muestras pegadas (' + corto_(txt, 40) + ') en vez de un solo numero. ' + d.arreglo };
+  if (que === 'activas' && /kj/i.test(txt)) op = op.map(function (v) { return v / 4.184; });
+  if (que === 'peso' && /lb|libra/i.test(txt)) op = op.map(function (v) { return v * 0.45359237; });
+  let v = op.filter(function (x) { return x >= d.min && x <= d.max; })[0];
+  if (v === undefined) return { no: 'llego ' + corto_(txt, 40) + ', que no es creible.' + (d.total ? ' Suele ser Fill Missing encendido. ' : ' ') + d.arreglo };
+  v = d.entero ? Math.round(v) : Math.round(v * 100) / 100;
+  if (!v && !d.suelta) return { espera: 'van 0.' };
+  // 1,234 kcal puede ser un total o una muestra de 1.2, y Salud escribe las muestras justo asi, con tres
+  // decimales. Ante la duda no se guarda (serian miles de kcal falsas), pero se dice como salir de dudas.
+  const miles = que === 'activas' && /^[1-9]\d{0,2},\d{3}(?!\d)/.test(txt)
+    ? ' Si eran ' + txt.replace(/^(\d+),(\d{3}).*$/, '$1$2') + ' kcal, quita del Atajo Format Number: ese separador de miles no se distingue de los decimales.' : '';
+  // El total de un dia no baja a la cuarta parte: eso es una muestra suelta, y no debe pisar lo bueno
+  if (d.total && previo && v < previo / 4) return { no: 'llego ' + v + d.unidad + ', mucho menos que lo que ya tenias hoy (' + previo + '): es una muestra suelta. ' + d.arreglo + miles };
+  if (d.suelta && v < d.suelta) {
+    if (hora < 12) return { espera: 'van ' + v + d.unidad + '. Es pronto: se guarda cuando pase de ' + d.suelta + '.' };
+    return { no: 'llego solo ' + v + d.unidad + ': es una muestra suelta, no el total del dia. ' + d.arreglo + miles };
+  }
+  return { v: v };
 }
 
-function hoyISO_() {
-  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-}
-
-// Acepta solo campos conocidos y numericos. Atajos suele mandar textos
-// tipo "620 kcal" o "6,8": parseFloat los limpia igual.
-// Rangos plausibles: si Atajos manda una lista pegada o una lectura absurda,
-// se descarta y se conserva lo que ya habia. Evita que un dato corrupto
-// contamine la app (un peso falso, por ejemplo, entraria a tu grafica).
-const RANGOS = {
-  activas: [1, 10000], peso: [30, 250], sueno: [0.1, 24],
-  fcReposo: [25, 150], vfc: [1, 500],
-  fcCardioMax: [40, 230], fcCardioMedia: [40, 230],
-  pasos: [1, 200000], ejercicioMin: [1, 1440]
-};
-
-// Como agregar cuando el Atajo manda VARIOS valores (la lista del dia entera).
-// Asi no hace falta que Shortcuts sume nada: lo hace el servidor.
-const AGREGACION = {
-  activas: 'suma', pasos: 'suma', ejercicioMin: 'suma', sueno: 'suma',
-  fcCardioMax: 'max', fcCardioMedia: 'media', fcReposo: 'media', vfc: 'media',
-  peso: 'ultimo'
-};
-
-function numerosDe_(txt) {
-  const m = String(txt).match(/-?\d+(?:[.,]\d+)?/g);
-  if (!m) return [];
-  const out = [];
-  m.forEach(function (s) {
-    const v = parseFloat(s.replace(',', '.'));
-    if (!isNaN(v)) out.push(v);
-  });
+// Las lecturas de un texto: [[n, n...]], con otra interpretacion detras si es dudoso. Vacio si son varias
+// muestras pegadas sin separar (0.3871.2340.5): ahi ya no se puede saber cual era cada una.
+function lecturas_(txt, entero) {
+  const trozos = txt.replace(/[\u00a0\u2009\u202f]/g, '').split(/[^\d.,]+/)
+    .map(function (t) { return t.replace(/^[.,]+|[.,]+$/g, ''); }).filter(String);
+  if (trozos.length > 1) {
+    const n = trozos.map(function (t) { return numero_(t, entero); });
+    return n.some(isNaN) ? [] : [n];
+  }
+  const uno = numero_(trozos[0], entero), lista = trozos[0].split(',').map(Number), out = [];
+  if (!isNaN(uno)) out.push([uno]);
+  if (lista.length > 1 && !lista.some(isNaN) && (isNaN(uno) || (!entero && lista.length > 2))) out.push(lista);
   return out;
 }
 
-function valorDe_(campo, bruto) {
-  const n = numerosDe_(bruto);
-  if (!n.length) return NaN;
-  if (n.length === 1) return n[0];
+// Un numero segun lo escriba el iPhone: 412.38, 412,38, 1,234.5 o 1.234,5. En un dato entero (los pasos)
+// 8,532 son ocho mil, no ocho y medio. NaN si no cuadra.
+function numero_(t, entero) {
+  const p = t.split(/[.,]/), sep = t.replace(/\d/g, '');
+  const miles = function (grupos, s) {
+    return /^(.)\1*$/.test(s) && /^[1-9]\d{0,2}$/.test(grupos[0]) && grupos.slice(1).every(function (x) { return x.length === 3; });
+  };
+  if (!sep) return Number(t);
+  if ((sep.length > 1 || entero) && miles(p, sep)) return Number(p.join(''));
+  if (sep.length === 1) return Number(p[0] + '.' + p[1]);
+  const decimal = sep.slice(-1), antes = sep.slice(0, -1);
+  if (antes.indexOf(decimal) === -1 && miles(p.slice(0, -1), antes)) return Number(p.slice(0, -1).join('') + '.' + p[p.length - 1]);
+  return NaN;
+}
+
+function juntar_(n, como) {
+  if (como === 'max') return Math.max.apply(null, n);
+  if (como === 'ultimo') return n[n.length - 1];
   const suma = n.reduce(function (a, b) { return a + b; }, 0);
-  switch (AGREGACION[campo]) {
-    case 'suma':  return suma;
-    case 'max':   return Math.max.apply(null, n);
-    case 'media': return suma / n.length;
-    default:      return n[n.length - 1];
-  }
+  return como === 'media' ? suma / n.length : suma;
 }
 
-function mezclarSalud_(previo, entrante) {
-  const campos = ['activas', 'peso', 'sueno', 'fcReposo', 'vfc', 'fcCardioMax', 'fcCardioMedia', 'pasos', 'ejercicioMin'];
-  const out = {};
-  campos.forEach(function (k) { if (previo[k] !== undefined) out[k] = previo[k]; });
-  campos.forEach(function (k) {
-    if (entrante[k] === undefined || entrante[k] === '') return;
-    const v = valorDe_(k, entrante[k]);
-    if (isNaN(v) || v <= 0) return;
-    const r = RANGOS[k];
-    if (k !== 'sueno' && r && (v < r[0] || v > r[1])) return;   // el sueno se valida tras convertir unidades
-    out[k] = Math.round(v * 100) / 100;
+// Horas dormidas de cada noche, { dia en que te despiertas: horas }, con el inicio y el fin de cada tramo.
+// Es lo exacto: la noche empieza el dia anterior, y sumando duraciones se perdia lo de antes de medianoche.
+// Las horas llegan en ISO 8601 y se leen bien aunque la URL las pegue. null si no cuadran.
+function nochesDe_(desde, hasta, fases) {
+  const horas = function (t) {
+    return (String(t || '').match(/\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?/g) || []).map(function (x) { return Date.parse(x + (x.length < 19 ? ':00Z' : 'Z')); });
+  };
+  const ini = horas(desde), fin = horas(hasta), nombres = fasesDe_(fases), dias = {}, out = {};
+  if (!ini.length || ini.length !== fin.length) return null;
+  ini.forEach(function (a, i) {
+    const dia = new Date(fin[i] + 6 * 3600000).toISOString().slice(0, 10);   // de 18:00 a 18:00
+    const n = dias[dia] = dias[dia] || { dormido: [], cama: [] }, f = nombres.length === ini.length ? nombres[i] : '';
+    if (/bed|cama/i.test(f)) n.cama.push([a, fin[i]]);
+    else if (!/awake|despiert/i.test(f)) n.dormido.push([a, fin[i]]);
   });
-  // El sueno puede llegar en horas, minutos o segundos segun como lo saque
-  // Atajos. Se normaliza a horas por el tamano del numero: nadie duerme
-  // 400 horas, ni 7 segundos.
-  const bruto = out.sueno !== undefined ? out.sueno : valorDe_('sueno', entrante.suenoMin);
-  if (!isNaN(bruto) && bruto > 0) {
-    let horas = bruto;
-    if (bruto > 1440) { horas = bruto / 3600; }        // segundos
-    else if (bruto > 24) { horas = bruto / 60; }       // minutos
-    horas = Math.round(horas * 100) / 100;
-    if (horas >= RANGOS.sueno[0] && horas <= RANGOS.sueno[1]) { out.sueno = horas; }
-    else { delete out.sueno; }
-  }
+  Object.keys(dias).forEach(function (x) {
+    const tramos = dias[x].dormido.length ? dias[x].dormido : dias[x].cama;   // sin fases de sueno, vale el rato en la cama
+    let total = 0, hastaAqui = 0;   // lo que miden a la vez el iPhone y el reloj cuenta una vez
+    tramos.sort(function (p, q) { return p[0] - q[0]; }).forEach(function (t) {
+      if (t[1] > hastaAqui) { total += t[1] - Math.max(t[0], hastaAqui); hastaAqui = t[1]; }
+    });
+    out[x] = Math.round(total / 36000) / 100;
+  });
   return out;
+}
+
+// Los nombres de las fases, en ingles o espanol, aunque lleguen pegados: CoreDeepAwakeREM
+function fasesDe_(t) {
+  return String(t || '').match(/in ?bed|en (?:la )?cama|awake|despiert[oa]|asleep(?:[ (]+(?:core|deep|rem))?|dormid[oa]|core|principal|central|esencial|ligero|deep|profundo|rem/gi) || [];
+}
+
+// Horas dormidas con la duracion de cada tramo. Atajos la escribe como un reloj: 1:30:00, o 45:00 si no
+// llega a una hora. Con las fases se quita lo que no es dormir.
+function horasSueno_(txt, fases, enMinutos) {
+  const relojes = txt.match(/\d{1,2}:\d{2}(?::\d{2})?/g);
+  if (relojes) {
+    const nombres = fasesDe_(fases);
+    const horas = function (vale) {
+      return relojes.reduce(function (t, r, i) {
+        const p = r.split(':').map(Number);
+        return vale(i) ? t + (p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]) / 3600 : t;
+      }, 0);
+    };
+    const dormido = horas(function (i) { return nombres.length !== relojes.length || !/bed|cama|awake|despiert/i.test(nombres[i]); });
+    return dormido || horas(function () { return true; });   // sin fases de sueno, vale el rato en la cama
+  }
+  const conUnidad = txt.match(/\d+(?:[.,]\d+)?\s*[hms]/gi);   // 1 hr 30 min, 45 min, 5400 s
+  if (conUnidad) return conUnidad.reduce(function (t, x) {
+    return t + parseFloat(x.replace(',', '.')) / { h: 1, m: 60, s: 3600 }[x.slice(-1).toLowerCase()];
+  }, 0);
+  const n = lecturas_(txt)[0];
+  if (!n) return NaN;
+  const total = juntar_(n, 'suma');   // sin unidad: segundos, minutos u horas segun el tamano
+  return enMinutos || (total > 24 && total <= 1440) ? total / 60 : total > 1440 ? total / 3600 : total;
+}
+
+function corto_(t, n) {
+  const s = String(t === undefined || t === null ? '' : t).replace(/\s+/g, ' ').replace(/[<>"]/g, '');
+  return s.length > n ? s.slice(0, n) + '...' : s;
+}
+
+// Lo ultimo que paso con cada dato, para que la app lo explique. Va en las propiedades del script.
+function anotarEstado_(nuevo) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    props.setProperty('WATCH', JSON.stringify(Object.assign(leerJSON_(props.getProperty('WATCH')) || {}, nuevo)));
+  } catch (err) {}
+}
+function leerJSON_(t) { try { return t ? JSON.parse(t) : null; } catch (err) { return null; } }
+
+// El dia se cuenta en la zona horaria de tu iPhone (la manda la app). La del proyecto de Apps Script
+// puede ser otra, y entonces lo que mandas de noche acababa en el dia siguiente.
+function zona_() {
+  try { return PropertiesService.getScriptProperties().getProperty('ZONA') || Session.getScriptTimeZone(); }
+  catch (err) { return Session.getScriptTimeZone(); }
+}
+function guardarZona_(z) {
+  if (/^(UTC|GMT|[A-Za-z_]+(\/[A-Za-z0-9_+\-]+)+)$/.test(String(z))) PropertiesService.getScriptProperties().setProperty('ZONA', String(z));
+}
+
+// Si no llega la fecha, o no viene como 2026-07-26, vale la de hoy.
+function diaValido_(f, zona) {
+  const s = String(f || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : hoyISO_(zona);
+}
+
+function hoyISO_(zona) {
+  return Utilities.formatDate(new Date(), zona || zona_(), 'yyyy-MM-dd');
 }
 
 function json_(obj) {

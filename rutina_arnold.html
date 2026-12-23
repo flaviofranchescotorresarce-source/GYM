@@ -299,9 +299,16 @@
   .pcpunto.activo{stroke:var(--text);}
   .pcguia{stroke:var(--border-strong);stroke-width:1;stroke-dasharray:3 3;}
   .watchdiag:not(:empty){margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--amber-dim);color:var(--text);font-size:12.5px;line-height:1.45;}
+  .watchdiag a, .ibnote a{color:#9ecdea;}
+  .watchrun{margin-top:12px;}
+  .watchrun .addbtn{display:block;box-sizing:border-box;margin-top:0;padding:10px 14px;border:1px solid var(--amber);border-radius:8px;text-align:center;text-decoration:none;font-size:13.5px;}
+  .watchnom{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11.5px;color:var(--text-muted);}
+  .watchnom input{flex:1;min-width:0;font-family:'JetBrains Mono',monospace;font-size:13px;background:var(--surface2);border:1px solid var(--border-strong);border-radius:8px;color:var(--text);padding:7px 10px;}
   .watchlogbtn{margin-top:10px;font-size:12px;padding:7px 11px;}
   .watchlog{margin-top:8px;display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--text-muted);}
   .watchlogitem{display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-radius:6px;background:var(--surface2);}
+  .watchlogitem .bien{color:var(--chalk);}
+  .watchlogitem .mal{color:var(--amber);}
   .watchlogitem code{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text);word-break:break-all;}
   .prname{font-size:13px;font-weight:600;}
   .prdate{font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--text-dim);}
@@ -631,6 +638,11 @@
       <div class="ibgrid" id="saludGrid"></div>
       <div class="ibnote" id="saludNota"></div>
       <div class="watchdiag" id="watchDiag"></div>
+      <div class="watchrun" id="watchRun" style="display:none;">
+        <a class="addbtn" id="watchIr" target="_top">Traer datos ahora</a>
+        <label class="watchnom">Nombre exacto de tu Atajo <input type="text" id="watchNombre" autocomplete="off" autocorrect="off" spellcheck="false"></label>
+      </div>
+      <div class="ibnote" id="watchMsg"></div>
       <button class="watchlogbtn" id="watchLogBtn">Ver lo que mando el Atajo</button>
       <div class="watchlog" id="watchLog" style="display:none;"></div>
     </div>
@@ -638,7 +650,7 @@
     <details class="nutriguide">
       <summary>Escribir los datos de hoy a mano</summary>
       <div class="ngbody">
-        <p class="fotohint">Si el Atajo del Watch no corre, copia aqui lo que veas en la app Salud. Lo que escribas manda sobre lo que mande el reloj. Deja en blanco lo que no tengas.</p>
+        <p class="fotohint">Si el Atajo del Watch no corre, copia aqui lo que veas en la app Salud. Lo que escribas manda sobre el reloj, menos en energia y pasos, que van subiendo durante el dia: ahi vale el mayor de los dos. Deja en blanco lo que no tengas.</p>
         <div class="addrow" style="grid-template-columns:repeat(2,1fr);gap:8px;">
           <input type="text" inputmode="decimal" id="mActivas" placeholder="Energia activa (kcal)">
           <input type="text" inputmode="decimal" id="mSueno" placeholder="Sueno (horas)">
@@ -1280,6 +1292,8 @@ let app = {
 // Datos del Apple Watch, indexados por fecha. Viven en la nube en una celda
 // aparte: la app solo los LEE, quien los escribe es el Atajo del iPhone.
 let salud = {};
+// Que paso con lo ultimo que mando el Atajo, dato a dato. null = tu Code.gs es anterior y no lo dice
+let watchEstado = null;
 let activeDay = 0;
 // La semana real (ver Notas clave): el jueves toca el dia 6 y el viernes el 4
 const SEMANA = [['d1','Lun'],['d2','Mar'],['d3','Mie'],['d6','Jue'],['d4','Vie'],['d5','Sab'],['d7','Dom']];
@@ -1477,7 +1491,8 @@ let pushedAt = 0;         // updatedAt del ultimo push confirmado
 let lastSyncAt = 0;       // cuando leimos la nube por ultima vez
 let cloudTimer = null, retryTimer = null, syncing = false;
 
-function hora(){ const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function horaDe(d){ return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function hora(){ return horaDe(new Date()); }
 function isDirty(){ return (app.updatedAt||0) > pushedAt; }
 
 // Si la semana se reinicio en un lado y el otro no se entero, ese otro la cierra tambien antes de
@@ -1651,7 +1666,7 @@ async function syncCloud(){
     clearTimeout(to);
     const data = JSON.parse(await res.text(), limpiarDato);
     const cloud = data && data.app;
-    if(data && data.salud && typeof data.salud === 'object') salud = data.salud;
+    const watchNuevo = recibirWatch(data);
     const firstSync = !cloudReady;
     cloudReady = true;
     lastSyncAt = Date.now();
@@ -1684,7 +1699,7 @@ async function syncCloud(){
     } else {
       pushedAt = app.updatedAt||0;
     }
-    if(importarPesoDeSalud()) renderAll(); else renderSalud();
+    if(importarPesoDeSalud()) renderAll(); else if(watchNuevo) pintarWatch(); else renderSalud();
     if(!isDirty()) setSaveHint('Sincronizado con la nube ('+hora()+').');
   }catch(e){
     if(!cloudReady){
@@ -1773,12 +1788,17 @@ function flushToCloud(){
   }
 }
 document.addEventListener('visibilitychange', ()=>{
-  if(document.hidden){ flushToCloud(); }
-  else if(!cloudReady){ syncCloud(); }
-  else if(isDirty()){ scheduleCloudSave(); }
-  else if(Date.now() - lastSyncAt > 120000){
-    syncCloud(); // volviste despues de un rato: traer lo que hayas registrado en el otro dispositivo
-  }
+  if(document.hidden){ flushToCloud(); return; }
+  if(!cloudReady){ syncCloud(); return; }
+  if(isDirty()) scheduleCloudSave();
+  if(watchVuelta){ traerWatch(); return; }   // vuelves de ejecutar el Atajo
+  // Volviste despues de un rato: traer lo que hayas registrado en el otro dispositivo. Si estas en
+  // Progreso y hoy aun no hay datos del Watch se mira antes, por si vienes de ejecutar el Atajo a mano.
+  const pronto = document.getElementById('viewBody').style.display !== 'none' && !saludDe(todayStr());
+  if(Date.now() - lastSyncAt < (pronto ? 15000 : 120000)) return;
+  // Con cambios tuyos por subir no se mezcla nada, pero lo del Watch si se lee: antes no se veia
+  // hasta salir y volver a entrar otra vez.
+  if(isDirty()) leerWatch().catch(()=>{}); else syncCloud();
 });
 window.addEventListener('pagehide', flushToCloud);
 window.addEventListener('online', ()=>{ if(!cloudReady) syncCloud(); else if(isDirty()) pushCloud(); });
@@ -3282,12 +3302,14 @@ function prettyDateY(iso){
 }
 
 /* ---------- Salud: datos del Watch + los que escribas a mano ---------- */
-// Lo escrito a mano manda sobre lo del reloj: si lo tecleaste, es porque lo viste.
+// Lo escrito a mano manda sobre lo del reloj: si lo tecleaste, es porque lo viste. Menos en los
+// totales del dia, que solo suben: lo que anotaste al mediodia no debe tapar el total de la noche.
 function saludDe(iso){
   const w = (salud && salud[iso]) || null;
   const m = (app.saludManual && app.saludManual[iso]) || null;
   if(!w && !m) return null;
   const out = Object.assign({}, w || {}, m || {});
+  ['activas', 'pasos'].forEach(k=>{ if(w && m && w[k] > m[k]) out[k] = w[k]; });
   // Nadie quema menos de 50 kcal activas en un dia entero: son lecturas rotas del Atajo
   if(typeof out.activas === 'number' && out.activas < 50) delete out.activas;
   return Object.keys(out).length ? out : null;
@@ -3296,7 +3318,7 @@ function fechasConSalud(){
   const f = {};
   Object.keys(salud || {}).forEach(d=>{ f[d] = 1; });
   Object.keys((app && app.saludManual) || {}).forEach(d=>{ f[d] = 1; });
-  return Object.keys(f).sort();
+  return Object.keys(f).filter(saludDe).sort();   // sin los dias que llegaron vacios
 }
 function saludHoy(){ return saludDe(todayStr()) || saludDe(prevIso(todayStr())); }
 function prevIso(iso){
@@ -3320,8 +3342,9 @@ function importarPesoDeSalud(){
   Object.keys(salud).forEach(d=>{
     const p = salud[d] && salud[d].peso;   // solo del reloj: el manual ya se registra aparte
     if(!p || p < 30 || p > 200) return;
-    if(app.body.log.some(e=>e.date === d)) return;
-    app.body.log.push({ date:d, kg: Math.round(p*10)/10, origen:'watch' });
+    const kg = Math.round(p*10)/10, ya = app.body.log.find(e=>e.date === d);
+    if(ya && (ya.origen !== 'watch' || ya.kg === kg)) return;
+    if(ya) ya.kg = kg; else app.body.log.push({ date:d, kg: kg, origen:'watch' });   // si te pesas dos veces, vale la ultima
     cambio = true;
   });
   if(cambio){
@@ -3334,7 +3357,7 @@ function importarPesoDeSalud(){
 // Semaforo de recuperacion: compara el dia de hoy contra tu propia media
 function estadoRecuperacion(){
   const h = saludHoy();
-  if(!h) return null;
+  if(!h || !(h.fcReposo || h.vfc || h.sueno)) return null;   // pasos y calorias no dicen si te recuperaste
   const fcMedia = saludMedia('fcReposo', 14), vfcMedia = saludMedia('vfc', 14);
   let alertas = 0; const notas = [];
   if(h.fcReposo && fcMedia){
@@ -3388,10 +3411,11 @@ function renderSalud(){
     fechaEl.textContent = '';
     grid.innerHTML = '';
     // Si el diagnostico ya explica que pasa, este texto general sobra
-    notaEl.textContent = (diag && diag.innerHTML) ? '' : 'Aun no llegan datos del Apple Watch. Se conectan con un Atajo del iPhone (pasos en INSTRUCCIONES-NUBE.md): una vez configurado entran solos cada dia.';
+    notaEl.textContent = (diag && diag.innerHTML) ? '' : 'Hoy aun no ha llegado nada.';
     return;
   }
-  fechaEl.textContent = hoy ? 'hoy' : prettyDate(prevIso(todayStr()));
+  const envio = watchUltimo();
+  fechaEl.textContent = !hoy ? prettyDate(prevIso(todayStr())) : 'hoy' + (envio && isoDe(envio) === todayStr() ? ' ' + horaDe(envio) : '');
   const celda = (nombre, valor, extra) =>
     '<div class="ibcell"><span>'+nombre+'</span><b>'+valor+'</b>'
     + (extra ? '<span style="text-transform:none;letter-spacing:0;margin-top:2px;">'+extra+'</span>' : '') + '</div>';
@@ -3434,6 +3458,8 @@ function renderSalud(){
       nota += 'Pulso maximo del ultimo cardio: '+Math.round(h.fcCardioMax)+' ppm. Con unos dias mas de datos podre decirte si tus picos de HIIT son suficientes.';
     }
   }
+  const faltan = watchFaltan();
+  if(faltan) nota += (nota ? '<br>' : '') + 'Tu Atajo aun no manda: ' + faltan + '. ' + WATCH_PASOS + '.';
   notaEl.innerHTML = nota || 'Los datos entran solos desde tu Apple Watch.';
 }
 
@@ -3506,15 +3532,16 @@ function horizonte(){
 const DEFICIT_MIN = 300, DEFICIT_MAX = 600, DEFICIT_PELIGRO = 850;
 const PROT_KG_MIN = 1.6, PROT_KG_MAX = 2.2;   // g de proteina por kg en deficit
 
-// Compara la ultima semana con la anterior: la tendencia dice mas que un dato suelto
+// Compara la ultima semana con la anterior: la tendencia dice mas que un dato suelto. Semanas de
+// calendario y con 3 datos al menos: si el Watch estuvo dias sin llegar, no hay tendencia que valga.
 function tendencia(campo){
-  const fechas = fechasConSalud().filter(d=>d <= todayStr());
-  const val = d=>{ const s = saludDe(d); return s && s[campo]; };
-  const ult = fechas.slice(-7).map(val).filter(v=>typeof v==='number' && v>0);
-  const ant = fechas.slice(-14, -7).map(val).filter(v=>typeof v==='number' && v>0);
-  if(!ult.length) return null;
-  const media = a => a.reduce((x,y)=>x+y,0)/a.length;
-  return { ahora: media(ult), antes: ant.length ? media(ant) : null };
+  const media = (desde, hasta) => {
+    const v = fechasConSalud().filter(d=>{ const n = daysSince(d); return n >= desde && n < hasta; })
+      .map(d=>saludDe(d)[campo]).filter(x=>typeof x==='number' && x>0);
+    return v.length >= 3 ? v.reduce((x,y)=>x+y,0)/v.length : null;
+  };
+  const ahora = media(0, 7);
+  return ahora === null ? null : { ahora: ahora, antes: media(7, 14) };
 }
 function calcularObjetivo(){
   const hoy = todayStr();
@@ -4004,20 +4031,110 @@ function escHtml(t){
   return String(t).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 }
 
-// Que le pasa al Atajo, leido de lo que llega a la nube: asi se arregla sin adivinar
+/* ---------- Atajo del Apple Watch: que llega, que falla y como traerlo ahora ---------- */
+const WATCH_NOMBRES = { activas:'Energia activa', pasos:'Pasos', sueno:'Sueno', fcReposo:'Pulso en reposo', vfc:'Variabilidad',
+  ejercicioMin:'Ejercicio', fcCardioMax:'Pulso maximo', fcCardioMedia:'Pulso medio', peso:'Peso' };
+const WATCH_UNIDAD = { activas:' kcal', sueno:' h', fcReposo:' ppm', vfc:' ms', ejercicioMin:' min', fcCardioMax:' ppm', fcCardioMedia:' ppm', peso:' kg' };
+const WATCH_GUIA = 'https:/'+'/github.com/flaviofranchescotorresarce-source/GYM/blob/mainbkb/INSTRUCCIONES-NUBE.md#conectar-el-apple-watch-datos-de-salud';
+const WATCH_PASOS = '<a href="' + WATCH_GUIA + '" target="_blank" rel="noopener">Ver los pasos</a>';
+const ES_IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+function watchFoto(){ return JSON.stringify([salud, watchEstado]); }
+// Lo que trae la nube del Watch. Devuelve si hay algo nuevo, para repintar solo entonces.
+function recibirWatch(data){
+  if(!data) return false;
+  const antes = watchFoto();
+  if(data.salud && typeof data.salud === 'object') salud = data.salud;
+  watchEstado = data.watch && typeof data.watch === 'object' ? data.watch : null;
+  igualarZona(data.zona);
+  return watchFoto() !== antes;
+}
+// Pregunta a la nube solo por lo del Watch, sin tocar tu progreso
+async function leerWatch(){
+  const res = await fetch(CLOUD_URL + '?token=' + encodeURIComponent(CLOUD_TOKEN));
+  const nuevo = recibirWatch(JSON.parse(await res.text(), limpiarDato));
+  if(importarPesoDeSalud()) renderAll(); else if(nuevo) pintarWatch();
+}
+// Todo lo que usa datos del Watch, no solo su tarjeta. Los campos de escribir a mano no se tocan.
+function pintarWatch(){
+  [renderSalud, renderObjetivos, renderMate, renderRecovery, renderGasto].forEach(f=>{ try{ f(); }catch(e){ console.error('pintarWatch', e); } });
+}
+// La nube fecha lo que manda el Atajo: que use la zona horaria de este iPhone y no la del proyecto
+function igualarZona(zona){
+  let mia = '';
+  try{ mia = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }catch(e){}
+  if(!ES_IPHONE || !zona || !mia || zona === mia) return;
+  fetch(CLOUD_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ token: CLOUD_TOKEN, zona: mia }) }).catch(()=>{});
+}
+// Cuando llego el ultimo envio (solo lo sabe el Code.gs nuevo)
+function watchUltimo(){
+  const t = Object.keys(watchEstado || {}).map(k=>watchEstado[k].t || 0);
+  return t.length ? new Date(Math.max.apply(null, t)) : null;
+}
+// Datos utiles que tu Atajo nunca ha mandado. Solo si ya llega bien alguno: antes hay que arreglar ese.
+function watchFaltan(){
+  const est = watchEstado || {}, dias = Object.keys(salud || {}).filter(d=>daysSince(d) < 14).map(d=>salud[d] || {});
+  const utiles = ['activas','pasos','sueno','fcReposo','vfc'];
+  const bien = k => (est[k] && est[k].v) || dias.some(s=>s[k] && !(k === 'activas' && s[k] < 50));
+  if(!utiles.some(bien)) return '';
+  return utiles.filter(k=>!est[k] && !bien(k)).map(k=>WATCH_NOMBRES[k].toLowerCase()).join(', ');
+}
+// Que le pasa al Atajo, segun lo ULTIMO que mando: un fallo viejo ya arreglado no debe seguir avisando
 function diagnosticoWatch(){
-  const dias = Object.keys(salud || {}).sort();
-  if(!dias.length) return '<b>El Atajo aun no ha enviado nada.</b> Montalo con los pasos de "Conectar el Apple Watch" en INSTRUCCIONES-NUBE.md; mientras, puedes escribir los datos a mano aqui abajo.';
-  const ultimo = dias[dias.length-1];
-  const sin = daysSince(ultimo);
+  const dias = Object.keys(salud || {}).sort(), est = watchEstado || {}, llegados = Object.keys(est);
+  if(!dias.length && !llegados.length) return '<b>El Atajo aun no ha enviado nada.</b> Se monta una vez en el iPhone. ' + WATCH_PASOS + '. Mientras, puedes escribir los datos a mano aqui abajo.';
   const avisos = [];
-  if(sin >= 2) avisos.push('<b>No llega nada desde el ' + prettyDateY(ultimo) + '</b> (' + sin + ' dias). La automatizacion no se esta ejecutando: en Atajos &rarr; Automatizacion revisa que este activada y en "Run Immediately", y que a esa hora el iPhone suela estar desbloqueado.');
-  const recientes = dias.slice(-10).map(d=>salud[d] || {});
-  const sueltas = recientes.map(r=>r.activas).filter(v=>typeof v === 'number' && v < 50);
-  if(sueltas.length) avisos.push('<b>La energia activa llega como una sola muestra</b> (' + sueltas.slice(-3).map(v=>v + ' kcal').join(', ') + ') y no como el total del dia, asi que la app la descarta. En "Find Health Samples" de Active Calories pon <b>Group By: Day</b> y Fill Missing apagado.');
-  const vacios = recientes.filter(r=>!Object.keys(r).length).length;
-  if(vacios) avisos.push('<b>' + vacios + (vacios > 1 ? ' envios llegaron vacios' : ' envio llego vacio') + '</b>: la variable del final de la URL no tenia valor. Pulsa "Ver lo que mando el Atajo" para ver que llega.');
-  return avisos.join('<br><br>');
+  const ultimo = llegados.length ? isoDe(watchUltimo()) : dias[dias.length-1], sin = daysSince(ultimo);
+  if(sin >= 2) avisos.push('<b>No llega nada desde el ' + prettyDateY(ultimo) + '</b> (' + sin + ' dias). Con el iPhone bloqueado no se puede leer Salud, y a una hora fija suele estarlo: haz que la automatizacion salte <b>al abrir una app</b> que uses mucho, como WhatsApp, y sin pedir confirmacion.'
+    + (ES_IPHONE ? ' Para no esperar, toca <b>Traer datos ahora</b>.' : ''));
+  llegados.filter(k=>est[k].no && daysSince(isoDe(new Date(est[k].t))) < 3)
+    .forEach(k=>avisos.push('<b>' + (WATCH_NOMBRES[k] || escHtml(k)) + '</b>: ' + escHtml(est[k].no)));
+  if(!llegados.length){
+    // Sin el detalle de la nube nueva: se deduce de lo ultimo que guardo la antigua
+    const u = salud[ultimo] || {}, vacio = !Object.keys(u).length;
+    if(vacio || (typeof u.activas === 'number' && u.activas < 50)) avisos.push('<b>Lo ultimo que mando no era el total del dia</b>: '
+      + (vacio ? 'llego un valor que la nube rechazo, casi siempre una sola muestra' : 'llegaron ' + u.activas + ' kcal, una sola muestra')
+      + '. En tu Atajo, en <b>Find Health Samples</b>: <b>Start Date is today</b>, <b>Group By: Day</b>, y apaga <b>Limit</b> y <b>Fill Missing</b>.');
+    if(avisos.length && !watchEstado) avisos.push('Tu nube usa un Code.gs antiguo: al actualizarlo, aqui saldra el motivo exacto de cada dato.');
+  }
+  return avisos.length ? avisos.join('<br><br>') + ' ' + WATCH_PASOS + '.' : '';
+}
+
+/* Boton para ejecutar el Atajo desde aqui: con el iPhone en la mano esta desbloqueado, que es lo que
+   Salud pide para dejarse leer. Al volver se busca en la nube lo que mando. */
+let watchVuelta = null;   // como estaban los datos al salir hacia el Atajo
+function pintarAtajo(){
+  const campo = document.getElementById('watchNombre'), ir = document.getElementById('watchIr');
+  if(!ES_IPHONE || !campo) return;
+  try{ campo.value = localStorage.getItem('atajo-watch') || 'Watch'; }catch(e){ campo.value = 'Watch'; }
+  const enlazar = ()=>{ ir.href = 'shortcuts:/'+'/run-shortcut?name=' + encodeURIComponent(campo.value.trim() || 'Watch'); };
+  campo.addEventListener('input', ()=>{ try{ localStorage.setItem('atajo-watch', campo.value.trim()); }catch(e){} enlazar(); });
+  ir.addEventListener('click', ()=>{ watchVuelta = { foto: watchFoto(), envio: watchUltimo() }; document.getElementById('watchMsg').textContent = 'Abriendo tu Atajo. Cuando termine, vuelve aqui.'; });
+  enlazar();
+  document.getElementById('watchRun').style.display = '';
+}
+pintarAtajo();
+async function traerWatch(){
+  const salida = watchVuelta, antes = salida.envio, msg = document.getElementById('watchMsg');
+  watchVuelta = null;
+  let llego = false, red = false;
+  msg.textContent = 'Buscando lo que mando el Atajo...';
+  for(const ms of [0, 3000, 6000]){   // manda un dato tras otro: los ultimos pueden tardar unos segundos
+    if(ms) await new Promise(ok=>setTimeout(ok, ms));
+    try{
+      await leerWatch();
+      red = true;
+      if(watchFoto() === salida.foto) continue;
+      llego = true;
+      const est = watchEstado || {}, ahora = Object.keys(est).filter(k=>!antes || est[k].t > antes.getTime());
+      const dato = k=>WATCH_NOMBRES[k] + (est[k].v !== undefined ? ' ' + est[k].v + (WATCH_UNIDAD[k] || '') : '');
+      const bien = ahora.filter(k=>est[k].v !== undefined).map(dato), mal = ahora.filter(k=>est[k].no).map(dato);
+      msg.textContent = !ahora.length ? 'Llegaron datos nuevos.'
+        : (bien.length ? 'Llego: ' + bien.join(', ') + '. ' : '') + (mal.length ? 'Con fallo: ' + mal.join(', ') + '; el motivo esta en el aviso.' : '')
+          || 'El Atajo funciona, pero aun no hay datos de hoy.';
+    }catch(e){}
+  }
+  if(!llego) msg.textContent = red ? 'No llego nada nuevo. Si el Atajo dio un error, o no se abrio, revisa que el nombre sea exacto.' : 'No se pudo consultar la nube. Revisa tu conexion.';
 }
 document.getElementById('watchLogBtn') && document.getElementById('watchLogBtn').addEventListener('click', async ()=>{
   const box = document.getElementById('watchLog');
@@ -4031,12 +4148,14 @@ document.getElementById('watchLogBtn') && document.getElementById('watchLogBtn')
       return;
     }
     if(!data.log.length){ box.textContent = 'El Atajo no ha mandado nada todavia.'; return; }
-    // Los ultimos envios, el mas reciente arriba, sin el token
-    box.innerHTML = data.log.slice(-6).reverse().map(l=>{
+    // Los ultimos envios, el mas reciente arriba, sin el token, y que hizo la nube con cada uno
+    box.innerHTML = data.log.slice(-10).reverse().map(l=>{
+      const f = /^\d{4}-\d\d-\d\dT/.test(l.t || '') ? new Date(l.t) : null;
       let q = String(l.q || '');
       try{ q = decodeURIComponent(q.replace(/\+/g, ' ')); }catch(e){}
       q = q.split('&').filter(x=>x && x.indexOf('token=') !== 0).join('  \u00b7  ');
-      return '<div class="watchlogitem"><span>' + escHtml(l.t || '') + '</span><code>' + escHtml(q || '(vacio)') + '</code></div>';
+      return '<div class="watchlogitem"><span>' + (f ? prettyDate(isoDe(f)) + ' ' + horaDe(f) : escHtml(l.t || '')) + '</span><code>' + escHtml(q || '(vacio)') + '</code>'
+        + (l.r ? '<span class="' + (/^NO|NO guardado|No reconozco/.test(l.r) ? 'mal' : 'bien') + '">' + escHtml(l.r) + '</span>' : '') + '</div>';
     }).join('');
   }catch(e){
     box.textContent = 'No se pudo consultar la nube. Revisa tu conexion.';

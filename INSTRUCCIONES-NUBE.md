@@ -106,131 +106,119 @@ Las estimaciones son aproximadas: revisa los gramos antes de agregar, porque al 
 
 ## Conectar el Apple Watch (datos de Salud)
 
-Una página web **no puede** leer la app Salud: Apple no lo permite. El puente es un **Atajo** del iPhone que lee los datos y los envía a la misma URL `/exec`. Es gratis, nativo y una vez montado funciona solo.
+Una página web **no puede** leer la app Salud: Apple no lo permite. El puente es un **Atajo** del iPhone que lee los datos y los manda a tu misma URL `/exec`. Es gratis y, una vez montado, funciona solo.
 
-Los datos de salud se guardan en la celda **A3** de la hoja, separados de tu progreso (A1), así que nunca se pisan entre ellos.
+> ### ¿Ya lo tienes montado y llegan 1-5 kcal, o nada?
+> Estas instrucciones decían *Limit: 1*. Con el límite puesto llega **la última muestra** (un minuto de actividad), no el total del día. Abre tu Atajo y, en cada **Find Health Samples** de *Active Calories* y de *Step Count*, déjalo así:
+>
+> | Ajuste | Valor |
+> |---|---|
+> | Start Date | **is today** |
+> | Group By | **Day** |
+> | Fill Missing | **apagado** |
+> | Limit | **apagado** |
+>
+> Haz el paso 1, ejecuta el Atajo con ▶ y debe responder `Guardado: Energia activa 512 kcal.` Si dice otra cosa, ese mismo mensaje explica qué tocar. Después cambia la automatización como dice el paso 5: a una hora fija falla cada vez que el iPhone está bloqueado.
 
-### 1. Actualiza el backend (una sola vez)
-Pega de nuevo el contenido de [google-apps-script.gs](google-apps-script.gs) en `Code.gs` y vuelve a implementar (**Nueva versión**). Sin este paso el Atajo no tiene dónde guardar.
+### 1. Actualiza tu nube (una sola vez)
+Abre tu hoja → **Extensiones → Apps Script** → `Code.gs`: borra todo, pega [google-apps-script.gs](google-apps-script.gs) y guarda. Luego **Implementar → Administrar implementaciones → lápiz → Versión: Nueva versión → Implementar**. La URL `/exec` no cambia.
 
-> ⚠️ **Hazlo en el proyecto correcto:** ábrelo **desde la hoja de cálculo** (Extensiones → Apps Script). Si creas un proyecto nuevo desde script.google.com, ese proyecto no está unido a ninguna hoja y todo falla con *"Cannot read properties of null (reading 'getSheetByName')"*. Si aun así necesitas usar un proyecto independiente, rellena la constante `SHEET_ID` al inicio del código con el ID de tu hoja.
+> **Ábrelo desde la hoja.** Un proyecto creado desde script.google.com no está unido a ella y falla. Si necesitas uno independiente, rellena `SHEET_ID` al inicio del código con el ID de tu hoja.
 
-### 2. Comprueba primero que el backend graba (30 segundos, sin Atajos)
-Pega esta URL en Safari, cambiando el principio por tu `/exec`:
+### 2. Compruébalo sin Atajos (30 segundos)
+Abre esto en Safari, cambiando el principio por tu `/exec`:
 
 ```
-TU_URL/exec?token=arnold-2026-fxt-7391&activas=500&peso=69.5
+TU_URL/exec?token=arnold-2026-fxt-7391&activas=500&prueba=1
 ```
 
-Debe responder `{"ok":true,"dia":"..."}`. Mira la hoja: la celda **B3** dirá *"Último dato del Watch: ..."*. Si esto funciona, el resto es solo automatizarlo.
+Debe responder `PRUEBA, no se guarda. Valdria: Energia activa 500 kcal.` Con `prueba=1` no se guarda nada: repítelo cuanto quieras.
 
-> No hace falta mandar la fecha: el servidor usa el día de hoy. Si la mandas y no viene exactamente como `2026-07-26`, la ignora y usa la del servidor (Atajos la envía en formato español).
+### 3. Crea el Atajo: tres acciones por dato
+Los nombres van en **inglés**, como en un iPhone en inglés. Según la versión, *Active Calories* puede salir como *Active Energy*, y *Step Count* como *Steps*.
 
-### 3. Crea el Atajo — empieza con UN dato
-Monta primero solo la energía activa. Cuando lo veas funcionando, añades el resto.
-
-> Nombres en **inglés** (iOS 26 en inglés). En el buscador de acciones escribe `Health` o `URL` para encontrarlas.
-
-App **Shortcuts** → **+** → **Add Action** → añade en este orden:
+App **Shortcuts** → **+**, y ponle de nombre **Watch**. Empieza solo con la energía activa:
 
 1. **Find Health Samples**
    - Type: **Active Calories**
-   - **Group by: Day**  ← que Salud sume el dia por ti
-   - **Fill Missing: OFF**  ← critico, ver abajo
-   - Sort by: **Start Date** · Order: **Latest First**
-   - **Limit: ON → 1**
-2. **Get Value from Health Samples**
-3. **Set Variable** → nombre: `activas`
-
-   > **La clave es que Salud entregue UN solo numero.** Con *Group by: Day* + *Limit 1* +
-   > *Latest First* sale el total de hoy y ya esta. Ni siquiera hace falta filtro de fecha.
-   >
-   > **No uses *Combine Text*, *Calculate Statistics* ni *Round*.** Los tres fallaron en
-   > pruebas reales: o devolvian vacio, o numeros absurdos de 16-18 digitos.
-   >
-   > ⚠️ **Fill Missing debe estar APAGADO.** Rellena con ceros los dias sin datos, asi que
-   > en vez de un dia devuelve una lista de muchos; al meterse en la URL se pegan todos
-   > sin separador y sale algo como `1320000000000000`, que el servidor rechaza por absurdo.
-   >
-   > Nombra las variables con *Set Variable*: con varias metricas tendras varias acciones
-   > llamadas igual y elegir la correcta se vuelve una loteria.
-4. **Get Contents of URL** — **sin tocar Method ni Request Body**. En el campo de la URL escribe:
+   - Start Date: **is today**
+   - Group By: **Day** ← Salud suma el día por ti
+   - Fill Missing: **apagado** ← encendido añade ceros detrás del total
+   - Limit: **apagado** ← encendido manda una sola muestra
+2. **Get Details of Health Samples** → **Value**
+3. **Get Contents of URL**, sin tocar *Method*. Escribe:
 
    ```
    TU_URL/exec?token=arnold-2026-fxt-7391&activas=
    ```
 
-   y **arrastra la variable del paso 3 justo después del `=` final**.
+   y, justo después del `=`, inserta la variable **Value** del paso anterior.
 
-Pulsa ▶ para probarlo. Debe responder `{"ok":true,"dia":"..."}`.
+**La primera vez ejecútalo a mano** con ▶ y acepta todos los permisos (**Always Allow** si te lo ofrece). Cuando corre solo no hay nadie para contestarlos y se corta sin avisar.
 
-> **Todo va en la URL, no en un JSON.** Construir el cuerpo JSON en Shortcuts obliga a añadir campos uno a uno y es fácil equivocarse: si el cuerpo va vacío, el servidor responde *"token invalido"*. Con la URL basta escribir y arrastrar.
->
-> ⚠️ **"This action is trying to share N health items, which is not allowed".** iOS no deja enviar fuera del teléfono muchos registros de salud de golpe (un día tiene ~100 muestras de energía activa). Dos soluciones, y conviene aplicar ambas:
->
-> **Activa el permiso:** Ajustes → **Shortcuts** → **Advanced** → **Allow Sharing Large Amounts of Data**. Es imprescindible: se manda la lista completa de muestras del día. Ojo: es un interruptor **global** para todos tus Atajos — es la protección de Apple contra que un atajo saque tu historial de salud en bloque. Con atajos escritos por ti el riesgo es bajo, pero tenlo presente si instalas atajos de terceros.
+La respuesta empieza por `ok` y `mensaje`. El mensaje dice qué se guardó o qué falla.
 
 ### 4. Añade los demás datos
-Repite los pasos 1–3 por cada dato y alarga la URL del paso 4 con `&campo=`⟨variable⟩. Ejemplo con tres datos:
+Debajo, repite **las mismas tres acciones** por cada dato, con su propia URL al final. Añádelos de uno en uno, en este orden, y prueba cada vez:
 
-```
-TU_URL/exec?token=arnold-2026-fxt-7391&activas=⟨var⟩&peso=⟨var⟩&fcReposo=⟨var⟩
-```
-
-Mismo patrón siempre — 3 acciones por dato: **Find Health Samples → Get Value (o Duration) → Set Variable**. Al final, una única acción *Get Contents of URL* con todos los campos.
-
-**Añádelos de uno en uno y prueba cada vez.** Empieza por los de la primera tabla, que mandan un solo valor y no pueden romperse:
-
-| Dato | Type (Find Health Samples) | Ajustes | Campo | El servidor hace |
+| | Dato | Type | Ajustes | Final de la URL |
 |---|---|---|---|---|
-| Peso | **Weight** | Latest First · Limit **1** | `peso` | el último |
-| Pulso en reposo | **Resting Heart Rate** | Latest First · Limit **1** | `fcReposo` | media |
-| Variabilidad | **Heart Rate Variability** | Latest First · Limit **1** | `vfc` | media |
+| 1 | Energía activa | **Active Calories** | Start Date *is today* · Group By **Day** · Limit y Fill Missing apagados | `&activas=` |
+| 2 | Pasos | **Step Count** | Igual que la energía | `&pasos=` |
+| 3 | Pulso en reposo | **Resting Heart Rate** | Start Date *is today* · Sort by *Start Date*, *Latest First* · Limit **1** | `&fcReposo=` |
+| 4 | Variabilidad | **Heart Rate Variability** | Igual que el pulso | `&vfc=` |
+| 5 | Sueño | **Sleep** (antes *Sleep Analysis*) | Start Date *is in the last* **2 days** · Limit apagado | `&desde=`, `&hasta=` y `&fases=` (ver abajo) |
+| 6 | Peso, solo si tu báscula lo manda a Salud | **Weight** | Igual que el pulso | `&peso=` |
 
-Y cuando eso funcione, los que se acumulan durante el día. **Energía activa y pasos van igual que en el paso 3: agrupados por día**, para que Salud mande un solo número con el total de hoy:
-
-| Dato | Type | Ajustes | Detail | Campo |
-|---|---|---|---|---|
-| Energía activa | **Active Calories** | **Group By: Day** · Fill Missing **OFF** · Latest First · Limit **1** | Value | `activas` |
-| Pasos | **Step Count** | **Group By: Day** · Fill Missing **OFF** · Latest First · Limit **1** | Value | `pasos` |
-| Sueño | **Sleep Analysis** | **End Date** *is today* | **Duration** | `sueno` (el servidor suma) |
-
-> ⚠️ **Sin *Group By: Day*, la energía activa llega mal.** Con solo *Latest First · Limit 1* el Atajo manda **la última muestra suelta** (un minuto de actividad: 1-5 kcal), no el total del día. Eso es justo lo que pasó en octubre: llegaban 1.4, 1.8, 5.4 kcal, y la app los descarta porque nadie quema menos de 50 kcal en un día entero.
-
-Opcional, para el pulso del cardio (es una lista de cientos de muestras; añádelo al final y solo si lo demás ya funciona):
-
-| Dato | Type | Ajustes | Detail | Campo | El servidor hace |
-|---|---|---|---|---|---|
-| Pulso máx. cardio | **Heart Rate** | Start Date *is today* · sin límite | Value | `fcCardioMax` | máximo |
-| Pulso medio cardio | *(la misma lectura de arriba)* | — | Value | `fcCardioMedia` | media |
-
-> **El sueño filtra por *End Date*, no Start Date:** anoche empezaste a dormir *ayer* (11 pm). Con Start Date *is today* el Atajo no encontraría nada. Con End Date entra todo lo que terminó esta mañana.
+> **Un envío por dato, y en ese orden.** Si un dato no tiene muestras de hoy, el Atajo **se detiene ahí** y no ejecuta el resto. Con un envío por dato, lo anterior ya llegó. Los que pueden faltar van al final.
 >
-> **Pulso máx. y medio usan la MISMA lista:** puedes leer Heart Rate una sola vez, combinar el texto, y arrastrar esa misma variable a `fcCardioMax` y `fcCardioMedia` — el servidor saca el máximo de una y la media de la otra.
+> **Debe decir *Find All Health Samples*.** Si pone *Filter*, está buscando dentro del resultado anterior y no en Salud: toca esa variable y elige *All Health Samples*.
 
-No pasa nada si algún dato falta o llega vacío: el servidor lo ignora y conserva lo que ya tenía de ese día. Tampoco importa el formato: acepta unidades (`620 kcal`), coma decimal (`69,2`), y el sueño lo entiende en horas, minutos o segundos (lo detecta por el tamaño del número).
+**El sueño va distinto.** Son muchos tramos (Core, Deep, REM, Awake) y la noche empieza el día anterior, así que se manda la hora de cada tramo y la nube hace la cuenta. Bastan dos acciones:
 
-### 5. Automatízalo
-Shortcuts → pestaña **Automation** → **+** → **Time of Day** → una hora de la noche (ej. 22:00) → **Daily** → elige tu Atajo → desactiva **Ask Before Running**.
+1. **Find Health Samples**: Type **Sleep**, Start Date **is in the last 2 days**, Limit apagado.
+2. **Get Contents of URL**: escribe `TU_URL/exec?token=arnold-2026-fxt-7391&desde=` y completa así:
+   - tras `&desde=`, la variable **Health Samples**. Tócala, elige **Start Date** y pon **Date Format** en **ISO 8601**.
+   - escribe `&hasta=` y repite con **End Date**, también en **ISO 8601**.
+   - escribe `&fases=` y repite con **Value**.
 
-> ⚠️ **Limitación de iOS que hay que conocer:** los datos de Salud están cifrados mientras el iPhone está bloqueado, así que **si el teléfono está bloqueado a esa hora, el Atajo falla**. Elige una hora en la que sueles estar usando el móvil (ej. 22:00 en la cama, no las 3 de la madrugada).
->
-> Si un día falla no pasa nada: la app tolera huecos. Para recuperarlo, ejecuta el Atajo a mano — añádelo a la pantalla de inicio o dile a Siri el nombre del Atajo y listo.
+Si al tocar la variable no te deja elegir el dato, sácalo antes con **Get Details of Health Samples** (uno para cada dato, siempre con *Health Samples* de entrada).
+
+Si iOS dice *"This action is trying to share N health items, which is not allowed"*: Ajustes → **Apps** → **Shortcuts** → **Advanced** → **Allow Sharing Large Amounts of Data**. Vale para todos tus Atajos, así que tenlo en cuenta si instalas alguno de otra persona.
+
+*Opcional, pulso máximo del cardio:* **Heart Rate**, Start Date *is today*, Sort by **Value** con el mayor primero, Limit **1**, y `&fcCardioMax=`.
+
+### 5. Automatízalo: al abrir una app, no a una hora fija
+Con el iPhone bloqueado, Salud está cifrada y el Atajo no puede leer nada: si a esa hora lo está, ese día no llega nada. Al abrir una app está desbloqueado por fuerza:
+
+- **iOS 26 o anterior:** Shortcuts → pestaña **Automation** → **+** → **App** → elige una que abras a diario (por ejemplo WhatsApp) → **Is Opened** → **Run Immediately** (y *Notify When Run* apagado, si aparece) → tu Atajo.
+- **iOS 27:** ya no hay pestaña Automation. Está en Shortcuts → **Library** → **Automation** → **+**, o dentro del propio Atajo en **Edit → Automation**. Elige **App** → **Is Opened**, deja encendida la automatización y apagado **Confirm Before Run**.
+
+Puede repetirse todo el día: cada envío pone al día los totales. Si tenías la automatización de las 22:00, bórrala.
 
 ### 6. Compruébalo en la app
-Abre la app → pestaña **Progreso** → tarjeta **Apple Watch · Salud**. Y en Entrenamiento, el panel de recuperación mostrará **"Tu cuerpo hoy"**.
+Pestaña **Progreso** → tarjeta **Apple Watch · Salud**:
+
+- **Traer datos ahora** (solo en el iPhone) ejecuta tu Atajo; al volver a la app busca lo que mandó. Si tu Atajo no se llama *Watch*, escribe ahí su nombre exacto.
+- **Ver lo que mandó el Atajo** enseña los últimos envíos y qué hizo la nube con cada uno.
+- Si algo falla, un aviso dice qué dato, por qué y qué tocar.
 
 ### Si algo no funciona
-La tarjeta **Apple Watch · Salud** revisa sola lo que llega a la nube y te dice qué pasa. Debajo, el botón **"Ver lo que mandó el Atajo"** enseña los últimos envíos tal como llegaron (sin el token).
 
-| La app dice | Qué significa | Qué hacer |
-|---|---|---|
-| *No llega nada desde el …* | La automatización no se está ejecutando | Atajos → **Automation** → tu automatización: que esté activada y en **Run Immediately**. A esa hora el iPhone tiene que estar desbloqueado (ver el paso 5). Ejecuta el Atajo a mano una vez para comprobarlo. |
-| *La energía activa llega como una sola muestra* | Falta agrupar por día | En la acción **Find Health Samples** de Active Calories: **Group By: Day** y **Fill Missing** apagado. |
-| *Envíos vacíos* | La variable del final de la URL no tiene valor | En **Get Contents of URL**, toca la variable después de `activas=` y comprueba que sea la de *Set Variable* (no un texto escrito a mano). Ejecuta el Atajo y mira qué responde. |
-| *Tu nube aún no guarda este registro* | El Code.gs publicado es anterior | Vuelve a pegar [google-apps-script.gs](google-apps-script.gs) en Code.gs y publica una **Nueva versión** (paso 4 de arriba). |
+| La app dice | Qué hacer |
+|---|---|
+| *Es una muestra suelta, no el total del día* | En **Find Health Samples**: Start Date *is today*, Group By *Day*, y **Limit** y **Fill Missing** apagados. Si aun así llega una sola, quita Group By y pon **Calculate Statistics → Sum** en lugar de *Get Details*. |
+| *Varias muestras pegadas*, o *no es creíble* | Lo mismo: falta Group By *Day* o está encendido Fill Missing. |
+| *Llegó vacío* | En la URL, toca la variable del final y elige el **Value** de la acción de encima. Si ya lo es, en Ajustes → **Privacy & Security** → **Health** → **Shortcuts** permite leer ese dato. |
+| *Un texto sin número* | Falta la acción **Get Details of Health Samples** → **Value** antes de la URL. |
+| *No entiendo las horas* del sueño | En la URL, toca *Start Date* y *End Date* y pon **Date Format** en **ISO 8601** (paso 4). |
+| *Salen 15 h* de sueño, o *un tramo suelto* | Manda el sueño como en el paso 4, con `&desde=`, `&hasta=` y `&fases=`. |
+| *No llega nada desde el …* | La automatización no corre. Haz el paso 5 y, mientras, usa **Traer datos ahora**. |
+| *Tu nube usa un Code.gs antiguo* | Haz el paso 1. |
 
-Cuando lo ejecutes a mano, la respuesta debe parecerse a `{"ok":true,"dia":"2026-10-24","recibido":{"activas":"412"},"guardado":{"activas":412}}`. Si en `recibido` ves un número pequeño (menos de 50) o vacío, el problema está en el Atajo, no en la app.
+Si la energía o los pasos salen bastante más altos que en la app Salud, se están sumando el iPhone y el reloj: en **Find Health Samples** añade el filtro **Source** → tu Apple Watch.
+
+Lo que no es creíble no se guarda ni pisa lo que ya había. El número vale con punto, coma o unidades (`412.38`, `412,38`, `512 kcal`), y el sueño también como duración (`&sueno=7:10:00`).
 
 ### Qué hace la app con esto
 - **Energía activa** → muestra tu gasto real del día (basal 1491 + activas) y el déficit verdadero. **La meta sigue fija en 1500 kcal**: el Watch sobreestima el gasto y "comerse" las calorías del ejercicio es la forma clásica de estancar un déficit.
